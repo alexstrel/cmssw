@@ -7,10 +7,12 @@
 #include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaBlockReduction.h"
 #include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaReduceResource.h"
 
-//namespace ALPAKA_ACCELERATOR_NAMESPACE::multiblas {
 namespace cms::alpakatools::multiblas {
 
   using namespace ALPAKA_ACCELERATOR_NAMESPACE;
+
+  enum class CopyKind { CopyToHost = 1, InvalidCopy = 0 };
+  enum class CreateResources { Yes = 1, No = 0 };
 
   template <typename ReduceT_, typename Init_, typename Reducer_, typename Transformer_, bool site_unroll_ = false>
   class TransformReduceFunctor {
@@ -77,7 +79,6 @@ namespace cms::alpakatools::multiblas {
 
     const Idx partial_stride;
 
-    DataT *result_h;
     SystemAtomicT *result_d;
     DeviceAtomicT *partial;
 
@@ -92,7 +93,6 @@ namespace cms::alpakatools::multiblas {
 
     TransformReduceArgs(reducer_params_t &params, const std::vector<XBufT> &x_, std::vector<YBufT> &y_)
         : partial_stride(params.get_partial_stride()),
-          result_h(host_reduction ? params.get_host_reduce_ptr() : nullptr),
           result_d(params.get_device_reduce_ptr()),
           partial(params.get_partial_ptr()),
           x(init_vec_array<XBufT>(x_)),
@@ -102,18 +102,19 @@ namespace cms::alpakatools::multiblas {
           max_range(get_max_range(y_)) {}
 
     TransformReduceArgs(reducer_params_t &params, Idx const compute_range)
-        : result_h(host_reduction ? params.get_host_reduce_ptr() : nullptr),
-          result_d(params.get_device_reduce_ptr()),
+        : result_d(params.get_device_reduce_ptr()),
           partial(params.get_partial_ptr()),
           count(params.get_count_ptr()),
           reducer_params(params),
           max_range(compute_range) {}
 
     template <typename TQueue>
-    auto fetch_data(TQueue queue) const {
+    auto fetch_data(TQueue queue, cms::alpakatools::host_buffer<SystemAtomicT[]> &host_results) const {
       static_assert(host_reduction);
-      reducer_params.fetch_reduce_data(queue);
+      reducer_params.fetch_reduce_data(queue, host_results);
     }
+
+    auto get_partial_stride() const { return reducer_params.get_partial_stride(); }
 
     auto get_reducer_limit() const { return reducer_params.get_partial_upper_limit(); }
 
@@ -167,34 +168,23 @@ namespace cms::alpakatools::multiblas {
     auto GetMaxRange() const { return args.get_max_range(); }
 
     template <typename TQueue>
-    auto Fetch(TQueue const &queue) const {
-      args.template fetch_data<TQueue>(queue);
-    }
-
-    auto HostReducedValues() const {
-      using DataT = typename Args::DataT;
-
-      std::vector<DataT> values(Args::nSrc);
-
-      for (Idx i = 0; i < Args::nSrc; i++) {
-        values[i] = args.result_h[i];
-      }
-
-      return values;
-    }
-
-    template <typename TQueue>
     auto HostReducedValues(TQueue const &queue) const {
       using DataT = typename Args::DataT;
+      using SystemAtomicT = typename Args::SystemAtomicT;
 
-      Fetch(queue);
+      const auto partial_stride = args.get_partial_stride();
+      auto result_h = cms::alpakatools::make_host_buffer<SystemAtomicT[]>(queue, partial_stride);
+
+      //alpaka::memset(queue, result_h, 0);
+
+      args.template fetch_data<TQueue>(queue, result_h);
 
       std::vector<DataT> values(Args::nSrc);
 
       alpaka::wait(queue);
 
       for (Idx i = 0; i < Args::nSrc; i++) {
-        values[i] = args.result_h[i];
+        values[i] = result_h[i];
       }
 
       return values;

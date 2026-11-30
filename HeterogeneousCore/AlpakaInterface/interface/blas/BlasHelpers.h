@@ -6,8 +6,7 @@
 #include <concepts>
 #include <type_traits>
 
-using namespace cms::alpakatools;
-using namespace cms::alpakatools::blas;
+//using namespace cms::alpakatools;
 
 template <typename reducer_t, typename reduce_t, std::size_t N>
 concept VecArrayReducer = requires(reducer_t const& f,
@@ -23,32 +22,32 @@ namespace extfloat {
 
   template <std::floating_point T>
   constexpr auto fast_two_sum(T a, T b) {
-    const T s = warp::add_rn(a, b);
-    const T z = warp::sub_rn(s, a);
-    const T t = warp::sub_rn(b, z);
+    const T s = cms::alpakatools::blas::warp::add_rn(a, b);
+    const T z = cms::alpakatools::blas::warp::sub_rn(s, a);
+    const T t = cms::alpakatools::blas::warp::sub_rn(b, z);
 
     return ExtendedFloat<T>{s, t};
   }
 
   template <std::floating_point T>
   constexpr auto two_sum(T a, T b) {
-    const T s = warp::add_rn(a, b);
+    const T s = cms::alpakatools::blas::warp::add_rn(a, b);
 
-    const T a_prime = warp::sub_rn(s, b);
-    const T b_prime = warp::sub_rn(s, a_prime);
+    const T a_prime = cms::alpakatools::blas::warp::sub_rn(s, b);
+    const T b_prime = cms::alpakatools::blas::warp::sub_rn(s, a_prime);
 
-    const T delta_a = warp::sub_rn(a, a_prime);
-    const T delta_b = warp::sub_rn(b, b_prime);
+    const T delta_a = cms::alpakatools::blas::warp::sub_rn(a, a_prime);
+    const T delta_b = cms::alpakatools::blas::warp::sub_rn(b, b_prime);
 
-    const T t = warp::add_rn(delta_a, delta_b);
+    const T t = cms::alpakatools::blas::warp::add_rn(delta_a, delta_b);
 
     return ExtendedFloat<T>{s, t};
   }
 
   template <std::floating_point T>
   constexpr auto two_prod(T a, T b) {
-    const T s = warp::mul_rn(a, b);
-    const T t = warp::fma_rn(a, b, -s);
+    const T s = cms::alpakatools::blas::warp::mul_rn(a, b);
+    const T t = cms::alpakatools::blas::warp::fma_rn(a, b, -s);
 
     return ExtendedFloat<T>{s, t};
   }
@@ -61,17 +60,18 @@ namespace extfloat {
     using value_type = T;
 
     constexpr ExtendedFloat() = default;
+
     constexpr ExtendedFloat(ExtendedFloat const&) = default;
     constexpr ExtendedFloat(ExtendedFloat&&) = default;
+
+    constexpr ExtendedFloat& operator=(ExtendedFloat const&) = default;
+    constexpr ExtendedFloat& operator=(ExtendedFloat&&) = default;
 
     template <std::floating_point S>
     constexpr ExtendedFloat(const S hi, const S lo) : reg{static_cast<T>(hi), static_cast<T>(lo)} {}
 
     template <std::floating_point S>
     constexpr ExtendedFloat(const S hi) : reg{static_cast<T>(hi), static_cast<T>(0.)} {}
-
-    constexpr ExtendedFloat& operator=(ExtendedFloat const&) = default;
-    constexpr ExtendedFloat& operator=(ExtendedFloat&&) = default;
 
     template <std::floating_point U>
     constexpr ExtendedFloat& operator=(ExtendedFloat<U> const& other) {
@@ -93,9 +93,9 @@ namespace extfloat {
     template <UpdateKind which_update = UpdateKind::InvalidUpdate>
     constexpr void Accum(T const v) {
       if constexpr (which_update == UpdateKind::UpdateLowComponent) {
-        reg[1] = warp::add_rn(reg[1], v);
+        reg[1] = cms::alpakatools::blas::warp::add_rn(reg[1], v);
       } else if constexpr (which_update == UpdateKind::UpdateHighComponent) {
-        reg[0] = warp::add_rn(reg[0], v);
+        reg[0] = cms::alpakatools::blas::warp::add_rn(reg[0], v);
       } else {
         //nop
       }
@@ -106,7 +106,7 @@ namespace extfloat {
       if constexpr (extended_sum) {
         return fast_two_sum(reg[0], reg[1]);
       } else {
-        return warp::add_rn(reg[0], reg[1]);
+        return cms::alpakatools::blas::warp::add_rn(reg[0], reg[1]);
       }
     }
 
@@ -161,8 +161,8 @@ namespace extfloat {
     constexpr bool use_fast_two_sum = true;
     auto hi_prod = two_prod(x.HighComponent(), y.HighComponent());
 
-    T const p = warp::mul_rn(x.HighComponent(), y.LowComponent());
-    T const c = warp::fma_rn(x.LowComponent(), y.HighComponent(), p);
+    T const p = cms::alpakatools::blas::warp::mul_rn(x.HighComponent(), y.LowComponent());
+    T const c = cms::alpakatools::blas::warp::fma_rn(x.LowComponent(), y.HighComponent(), p);
 
     hi_prod.template Accum<UpdateKind::UpdateLowComponent>(c);
 
@@ -361,8 +361,10 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
 
   CMS_UNROLL_LOOP
   for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
-    base_float_tp hi = warp::shfl_down_mask(acc, work_mask, result.HighComponent(), offset, w_extent);
-    base_float_tp lo = warp::shfl_down_mask(acc, work_mask, result.LowComponent(), offset, w_extent);
+    base_float_tp hi =
+        cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result.HighComponent(), offset, w_extent);
+    base_float_tp lo =
+        cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result.LowComponent(), offset, w_extent);
 
     work_mask = work_mask >> offset;
     if (isWorkLane<TAcc>(work_mask, lane_idx) == false)
@@ -406,7 +408,7 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
     cms::alpakatools::VecArray<reduce_t, N> tmp{};
     CMS_UNROLL_LOOP
     for (int i = 0; i < N; i++) {
-      tmp[i] = warp::shfl_down_mask(acc, work_mask, result[i], offset, w_extent);
+      tmp[i] = cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result[i], offset, w_extent);
     }
 
     work_mask = work_mask >> offset;
@@ -476,7 +478,7 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
     const std::uint32_t src_lane_idx =
         (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
 
-    const reduce_t neigh_res = warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
+    const reduce_t neigh_res = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
 
     if (logical_src_lane_idx < nActiveLanes)
       res = f(res, neigh_res);
@@ -484,7 +486,7 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
 
   if constexpr (all) {
     const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
-    res = warp::shfl_mask(acc, mask, res, low_lane_idx, w_extent);
+    res = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, low_lane_idx, w_extent);
   }
 
   return res;
@@ -528,8 +530,10 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
     const std::uint32_t src_lane_idx =
         (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
 
-    base_float_tp const neigh_res_hi = warp::shfl_mask(acc, mask, res.HighComponent(), src_lane_idx, w_extent);
-    base_float_tp const neigh_res_lo = warp::shfl_mask(acc, mask, res.LowComponent(), src_lane_idx, w_extent);
+    base_float_tp const neigh_res_hi =
+        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.HighComponent(), src_lane_idx, w_extent);
+    base_float_tp const neigh_res_lo =
+        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.LowComponent(), src_lane_idx, w_extent);
 
     reduce_t neigh_res{neigh_res_hi, neigh_res_lo};
 
@@ -540,8 +544,10 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
   if constexpr (all) {
     const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
 
-    base_float_tp const res_hi = warp::shfl_mask(acc, mask, res.HighComponent(), low_lane_idx, w_extent);
-    base_float_tp const res_lo = warp::shfl_mask(acc, mask, res.LowComponent(), low_lane_idx, w_extent);
+    base_float_tp const res_hi =
+        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.HighComponent(), low_lane_idx, w_extent);
+    base_float_tp const res_lo =
+        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.LowComponent(), low_lane_idx, w_extent);
 
     return reduce_t{res_hi, res_lo};
   }
@@ -595,7 +601,7 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
     cms::alpakatools::VecArray<reduce_t, N> neigh_res{};
     CMS_UNROLL_LOOP
     for (int i = 0; i < N; i++) {
-      neigh_res[i] = warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
+      neigh_res[i] = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
     }
 
     if (logical_src_lane_idx < nActiveLanes)

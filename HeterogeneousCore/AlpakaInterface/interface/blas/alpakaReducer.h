@@ -39,7 +39,7 @@ namespace cms::alpakatools {
     template <typename T>
       requires extfloat::ExtendedFloatType<T>
     constexpr T zero() {
-      return extfloat::ExtendedFloat<T>(static_cast<T>(0.));
+      return T(0.);
     }
 
     template <typename T, std::int32_t N>
