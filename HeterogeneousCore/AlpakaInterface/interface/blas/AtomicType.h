@@ -13,7 +13,7 @@ namespace cms::alpakatools {
   * 32 or 64 bits.
   **/
   template <typename T>
-  concept AtomicScalar = (std::integral<std::remove_cvref_t<T>> || std::floating_point<std::remove_cvref_t<T>>) &&
+  concept AtomicCompatibleScalar = (std::integral<std::remove_cvref_t<T>> || std::floating_point<std::remove_cvref_t<T>>) &&
                          (sizeof(std::remove_cvref_t<T>) == 4 || sizeof(std::remove_cvref_t<T>) == 8);
 
   /**
@@ -25,7 +25,7 @@ namespace cms::alpakatools {
   template <typename T>
   struct AtomicTrait;
 
-  template <AtomicScalar T>
+  template <AtomicCompatibleScalar T>
   struct AtomicTrait<T> {
     using type = std::remove_cvref_t<T>;
   };
@@ -41,7 +41,7 @@ namespace cms::alpakatools {
   template <typename T>
   concept AtomicType = requires { typename AtomicTrait<std::remove_cvref_t<T>>::type; };
 
-  template <AtomicScalar T>
+  template <AtomicCompatibleScalar T>
   constexpr inline std::size_t n_atomic_elements() {
     return 1;
   }

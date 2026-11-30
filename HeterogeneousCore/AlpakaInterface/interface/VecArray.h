@@ -99,15 +99,6 @@ namespace cms::alpakatools {
 
     constexpr VecArray() : m_size{} {};
 
-    ALPAKA_FN_ACC VecArray(const T &value) {
-      m_size = maxSize;
-
-      CMS_UNROLL_LOOP
-      for (int i = 0; i < maxSize; i++) {
-        m_data[i] = value;
-      }
-    }
-
     template <typename... U>
       requires(sizeof...(U) <= maxSize && (std::convertible_to<U, T> && ...))
     constexpr VecArray(U &&...args) : m_data{static_cast<T>(std::forward<U>(args))...}, m_size(sizeof...(U)) {}
