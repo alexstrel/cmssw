@@ -40,11 +40,9 @@ namespace cms::alpakatools {
       template <alpaka::concepts::Acc TAcc_, typename TQueue_, typename T_, bool use_augmented_reduction_>
       friend decltype(auto) create_reduction_resources(TQueue_ queue, Idx const nSrc);
 
-      auto get_host_reduce_ptr() { return result_h.data(); }
       auto get_device_reduce_ptr() { return result_d.data(); }
       auto get_partial_ptr() { return partial.data(); }
 
-      auto& get_host_reduce() { return result_h; }
       auto& get_device_reduce() { return result_d; }
       auto& get_partial() { return partial; }
 
@@ -56,12 +54,13 @@ namespace cms::alpakatools {
         return use_augmented_reduction ? alpaka::getExtents(partial).prod() / 2 : alpaka::getExtents(partial).prod();
       }
 
-      void fetch_reduce_data(TQueue queue) { alpaka::memcpy(queue, result_h, result_d); }
+      void fetch_reduce_data(TQueue& queue, cms::alpakatools::host_buffer<SystemAtomicT[]>& host_results) const {
+        alpaka::memcpy(queue, host_results, result_d);
+      }
 
     private:
       const Idx partial_stride;
 
-      cms::alpakatools::host_buffer<SystemAtomicT[]> result_h;
       cms::alpakatools::device_buffer<DeviceT, SystemAtomicT[]> result_d;
       cms::alpakatools::device_buffer<DeviceT, DeviceAtomicT[]> partial;
       /** count array that is used to track the number of completed thread blocks at a given batch index */
@@ -69,12 +68,10 @@ namespace cms::alpakatools {
 
       ReducerResource(TQueue queue, Idx nSrc, Idx n_blocks, const int numa_node_id = 0)
           : partial_stride(nSrc * n_blocks),
-            result_h(cms::alpakatools::make_host_buffer<SystemAtomicT[]>(queue, nSrc * n_blocks)),
             result_d(cms::alpakatools::make_device_buffer<DeviceAtomicT[]>(queue, nSrc * n_blocks)),
             partial(cms::alpakatools::make_device_buffer<DeviceAtomicT[]>(
                 queue, (use_augmented_reduction ? 2 : 1) * partial_stride)),
             count(cms::alpakatools::make_device_buffer<CountT[]>(queue, nSrc)) {
-        alpaka::memset(queue, result_h, 0);
         alpaka::memset(queue, result_d, 0);
         alpaka::memset(queue, partial, 0);
         alpaka::memset(queue, count, 0);

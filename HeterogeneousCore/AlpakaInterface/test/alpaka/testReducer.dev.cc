@@ -163,13 +163,17 @@ int main() {
 #endif
     using init_t = cms::alpakatools::reduce::Set<Reduce_t>;
 
-    constexpr bool copy_to_host = true;
-
-    auto policy = make_transform_reduce_policy<Acc3D, nSrc, copy_to_host, true, false>(computeQueue);
+    auto policy =
+        cms::alpakatools::multiblas::make_transform_reduce_policy<Acc3D,
+                                                                  nSrc,
+                                                                  cms::alpakatools::multiblas::CopyKind::CopyToHost,
+                                                                  cms::alpakatools::multiblas::CreateResources::Yes,
+                                                                  false>(computeQueue);
 
     std::cout << "Check policy " << policy.nSrc << std::endl;
 
-    auto reduced_values = transform_reduce(policy, 0, N, xAcc, yAcc, init_t{}, reducer_t{}, transformer_t{a});
+    auto reduced_values = cms::alpakatools::multiblas::transform_reduce(
+        policy, 0, N, xAcc, yAcc, init_t{}, reducer_t{}, transformer_t{a});
 
     bool is_correct = true;
 
