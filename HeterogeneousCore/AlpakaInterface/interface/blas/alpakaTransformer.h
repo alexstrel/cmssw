@@ -60,10 +60,10 @@ namespace cms::alpakatools {
         using x_t = std::remove_cvref_t<Tx>;
         using y_t = std::remove_cvref_t<Ty>;
 
-        using compute_t = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t>, y_t>;
+        using ComputeT = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t>, y_t>;
 
-        const compute_t x_ = static_cast<compute_t>(x[k][i]);
-        const compute_t y_ = static_cast<compute_t>(y[k][i]);
+        const ComputeT x_ = static_cast<ComputeT>(x[k][i]);
+        const ComputeT y_ = static_cast<ComputeT>(y[k][i]);
 
         y[k][i] = static_cast<y_t>(x_ + y_);
       }
@@ -82,21 +82,21 @@ namespace cms::alpakatools {
         using x_t = std::remove_cvref_t<Tx>;
         using y_t = std::remove_cvref_t<Ty>;
 
-        using compute_t = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t>, y_t>;
+        using ComputeT = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t>, y_t>;
 
-        const compute_t x_ = static_cast<compute_t>(x[k][i]);
-        const compute_t y_ = static_cast<compute_t>(y[k][i]);
+        const ComputeT x_ = static_cast<ComputeT>(x[k][i]);
+        const ComputeT y_ = static_cast<ComputeT>(y[k][i]);
 
         y[k][i] = static_cast<y_t>(x_ - y_);
       }
       constexpr int flops() const { return 2; }  //! flops per element
     };
 
-    template <typename data_t, int n, bool use_sloppy = false>
+    template <typename DataT, int n, bool use_sloppy = false>
     struct axpy_batched {
-      const data_t a;
+      const DataT a;
 
-      axpy_batched(const data_t &a) : a(a) {}
+      axpy_batched(const DataT &a) : a(a) {}
 
       template <alpaka::concepts::Acc TAcc, typename Tx, typename Ty>
         requires VecArrayType<cms::alpakatools::VecArray<Tx *, n>> && VecArrayType<cms::alpakatools::VecArray<Ty *, n>>
@@ -109,24 +109,24 @@ namespace cms::alpakatools {
         using x_t = std::remove_cvref_t<Tx>;
         using y_t = std::remove_cvref_t<Ty>;
 
-        using compute_t = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, data_t>, y_t>;
+        using ComputeT = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, DataT>, y_t>;
 
-        const compute_t x_ = static_cast<compute_t>(x[k][i]);
-        const compute_t y_ = static_cast<compute_t>(y[k][i]);
-        const compute_t a_ = static_cast<compute_t>(a);
+        const ComputeT x_ = static_cast<ComputeT>(x[k][i]);
+        const ComputeT y_ = static_cast<ComputeT>(y[k][i]);
+        const ComputeT a_ = static_cast<ComputeT>(a);
 
-        const compute_t res = alpaka::math::fma(acc, a_, x_, y_);
+        const ComputeT res = alpaka::math::fma(acc, a_, x_, y_);
 
         y[k][i] = static_cast<y_t>(res);
       }
       constexpr int flops() const { return 3; }  //! flops per element
     };
 
-    template <typename data_t, int n, bool use_sloppy = false>
+    template <typename DataT, int n, bool use_sloppy = false>
     struct xpay_batched {
-      const data_t a;
+      const DataT a;
 
-      xpay_batched(const data_t &a) : a(a) {}
+      xpay_batched(const DataT &a) : a(a) {}
 
       template <alpaka::concepts::Acc TAcc, typename Tx, typename Ty>
         requires VecArrayType<cms::alpakatools::VecArray<Tx *, n>> && VecArrayType<cms::alpakatools::VecArray<Ty *, n>>
@@ -139,24 +139,24 @@ namespace cms::alpakatools {
         using x_t = std::remove_cvref_t<Tx>;
         using y_t = std::remove_cvref_t<Ty>;
 
-        using compute_t = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, data_t>, y_t>;
+        using ComputeT = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, DataT>, y_t>;
 
-        const compute_t x_ = static_cast<compute_t>(x[k][i]);
-        const compute_t y_ = static_cast<compute_t>(y[k][i]);
-        const compute_t a_ = static_cast<compute_t>(a);
+        const ComputeT x_ = static_cast<ComputeT>(x[k][i]);
+        const ComputeT y_ = static_cast<ComputeT>(y[k][i]);
+        const ComputeT a_ = static_cast<ComputeT>(a);
 
-        const compute_t res = alpaka::math::fma(acc, a_, y_, x_);
+        const ComputeT res = alpaka::math::fma(acc, a_, y_, x_);
 
         y[k][i] = static_cast<y_t>(res);
       }
       constexpr int flops() const { return 3; }  //! flops per element
     };
 
-    template <typename reduce_t, typename data_t, int n, bool use_sloppy = false>
+    template <typename ReduceT, typename DataT, int n, bool use_sloppy = false>
     struct axpynorm2_batched {
-      const data_t a;
+      const DataT a;
 
-      axpynorm2_batched(const data_t &a) : a(a) {}
+      axpynorm2_batched(const DataT &a) : a(a) {}
 
       template <alpaka::concepts::Acc TAcc, typename Tx, typename Ty>
         requires VecArrayType<cms::alpakatools::VecArray<Tx *, n>> && VecArrayType<cms::alpakatools::VecArray<Ty *, n>>
@@ -169,30 +169,30 @@ namespace cms::alpakatools {
         using x_t = std::remove_cvref_t<Tx>;
         using y_t = std::remove_cvref_t<Ty>;
 
-        using compute_t = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, data_t>, y_t>;
+        using ComputeT = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, DataT>, y_t>;
 
-        const compute_t x_ = static_cast<compute_t>(x[k][i]);
-        const compute_t y_ = static_cast<compute_t>(y[k][i]);
-        const compute_t a_ = static_cast<compute_t>(a);
+        const ComputeT x_ = static_cast<ComputeT>(x[k][i]);
+        const ComputeT y_ = static_cast<ComputeT>(y[k][i]);
+        const ComputeT a_ = static_cast<ComputeT>(a);
 
-        const compute_t res = alpaka::math::fma(acc, a_, x_, y_);
+        const ComputeT res = alpaka::math::fma(acc, a_, x_, y_);
         y[k][i] = static_cast<y_t>(res);
 
-        if constexpr (extfloat::is_extended_float<reduce_t>::value) {
-          using reduce_float_t = extfloat::floating_value_t<reduce_t>;
-          return extfloat::two_prod<reduce_float_t>(res, res);
+        if constexpr (extfloat::is_extended_float<ReduceT>::value) {
+          using ReduceFloatT = extfloat::floating_value_t<ReduceT>;
+          return extfloat::twoProd<ReduceFloatT>(res, res);
         } else {
-          return static_cast<reduce_t>(res * res);
+          return static_cast<ReduceT>(res * res);
         }
       }
       constexpr int flops() const { return 4; }  //! flops per element
     };
 
-    template <typename reduce_t, typename data_t, int n, bool use_sloppy = false>
+    template <typename ReduceT, typename DataT, int n, bool use_sloppy = false>
     struct axpysum_batched {
-      const data_t a;
+      const DataT a;
 
-      axpysum_batched(const data_t &a) : a(a) {}
+      axpysum_batched(const DataT &a) : a(a) {}
 
       template <alpaka::concepts::Acc TAcc, typename Tx, typename Ty>
         requires VecArrayType<cms::alpakatools::VecArray<Tx *, n>> && VecArrayType<cms::alpakatools::VecArray<Ty *, n>>
@@ -205,20 +205,20 @@ namespace cms::alpakatools {
         using x_t = std::remove_cvref_t<Tx>;
         using y_t = std::remove_cvref_t<Ty>;
 
-        using compute_t = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, data_t>, y_t>;
+        using ComputeT = std::conditional_t<use_sloppy, sloppy_precision_t<x_t, y_t, DataT>, y_t>;
 
-        const compute_t x_ = static_cast<compute_t>(x[k][i]);
-        const compute_t y_ = static_cast<compute_t>(y[k][i]);
-        const compute_t a_ = static_cast<compute_t>(a);
+        const ComputeT x_ = static_cast<ComputeT>(x[k][i]);
+        const ComputeT y_ = static_cast<ComputeT>(y[k][i]);
+        const ComputeT a_ = static_cast<ComputeT>(a);
 
-        const compute_t res = alpaka::math::fma(acc, a_, x_, y_);
+        const ComputeT res = alpaka::math::fma(acc, a_, x_, y_);
         y[k][i] = static_cast<y_t>(res);
 
-        if constexpr (extfloat::is_extended_float<reduce_t>::value) {
-          using reduce_float_t = extfloat::floating_value_t<reduce_t>;
-          return reduce_t(res, static_cast<reduce_float_t>(0));
+        if constexpr (extfloat::is_extended_float<ReduceT>::value) {
+          using ReduceFloatT = extfloat::floating_value_t<ReduceT>;
+          return ReduceT(res, static_cast<ReduceFloatT>(0));
         } else {
-          return static_cast<reduce_t>(res);
+          return static_cast<ReduceT>(res);
         }
       }
       constexpr int flops() const { return 4; }  //! flops per element

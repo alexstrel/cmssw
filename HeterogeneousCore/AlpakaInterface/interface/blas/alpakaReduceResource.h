@@ -12,7 +12,7 @@ namespace cms::alpakatools {
     class ReducerResource;
 
     template <alpaka::concepts::Acc TAcc, typename TQueue, typename T, bool use_augmented_reduction>
-    decltype(auto) create_reduction_resources(TQueue queue, Idx const nSrc) {
+    decltype(auto) createReductionResources(TQueue queue, Idx const nSrc) {
       auto const devAcc = alpaka::getDev(queue);
 
       auto const max_reduce_blocks = 2 * alpaka::getAccDevProps<TAcc>(devAcc).m_multiProcessorCount;
@@ -38,23 +38,23 @@ namespace cms::alpakatools {
 #endif
 
       template <alpaka::concepts::Acc TAcc_, typename TQueue_, typename T_, bool use_augmented_reduction_>
-      friend decltype(auto) create_reduction_resources(TQueue_ queue, Idx const nSrc);
+      friend decltype(auto) createReductionResources(TQueue_ queue, Idx const nSrc);
 
-      auto get_device_reduce_ptr() { return result_d.data(); }
-      auto get_partial_ptr() { return partial.data(); }
+      auto getDeviceReducePtr() { return result_d.data(); }
+      auto getPartialPtr() { return partial.data(); }
 
-      auto& get_device_reduce() { return result_d; }
-      auto& get_partial() { return partial; }
+      auto& getDeviceReduce() { return result_d; }
+      auto& getPartial() { return partial; }
 
-      auto get_partial_stride() const { return partial_stride; }
+      auto getPartialStride() const { return partial_stride; }
 
-      auto get_count_ptr() { return count.data(); }
+      auto getCountPtr() { return count.data(); }
 
-      auto get_partial_upper_limit() {
+      auto getPartialUpperLimit() {
         return use_augmented_reduction ? alpaka::getExtents(partial).prod() / 2 : alpaka::getExtents(partial).prod();
       }
 
-      void fetch_reduce_data(TQueue& queue, cms::alpakatools::host_buffer<SystemAtomicT[]>& host_results) const {
+      void fetchReduceData(TQueue& queue, cms::alpakatools::host_buffer<SystemAtomicT[]>& host_results) const {
         alpaka::memcpy(queue, host_results, result_d);
       }
 

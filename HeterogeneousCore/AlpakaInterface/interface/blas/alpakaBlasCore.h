@@ -9,8 +9,6 @@
 
 namespace cms::alpakatools::multiblas {
 
-  using namespace ALPAKA_ACCELERATOR_NAMESPACE;
-
   enum class CopyKind { CopyToHost = 1, InvalidCopy = 0 };
   enum class CreateResources { Yes = 1, No = 0 };
 
@@ -22,24 +20,25 @@ namespace cms::alpakatools::multiblas {
     using ReducerT = Reducer_;
     using TransformerT = Transformer_;
 
-    InitT initializer;
-    ReducerT reducer;
-    TransformerT transformer;
-
     static constexpr bool site_unroll = site_unroll_;
 
-    TransformReduceFunctor(InitT i, ReducerT r, TransformerT t) : initializer(i), reducer(r), transformer(t) {}
+    TransformReduceFunctor(InitT in, ReducerT rd, TransformerT tr) : initializer(in), reducer_(rd), transformer_(tr) {}
 
-    static constexpr ReduceT Init() { return InitT{}(0.); }
+    static constexpr ReduceT init() { return InitT{}(0.); }
 
     template <typename U>
-    static constexpr ReduceT Init(U const &in) {
+    static constexpr ReduceT init(U const &in) {
       return InitT{}(in);
     }
 
-    ALPAKA_FN_ACC auto GetTransformer() const { return transformer; }
+    ALPAKA_FN_ACC auto transformer() const { return transformer_; }
 
-    ALPAKA_FN_ACC auto GetReducer() const { return reducer; }
+    ALPAKA_FN_ACC auto reducer() const { return reducer_; }
+
+  private:
+    InitT initializer;
+    ReducerT reducer_;
+    TransformerT transformer_;
   };
 
   template <typename XBufT, typename YBufT, typename reducer_params_t, std::uint32_t nSrc_ = 1, bool host_reduction = true>
@@ -70,7 +69,7 @@ namespace cms::alpakatools::multiblas {
 
     // Helper function to get compute range
     template <typename VecType>
-    static auto get_max_range(VecType &vec) {
+    static auto getMaxRange(VecType &vec) {
       auto const max_it =
           std::ranges::max_element(vec, {}, [](auto const &buffer) { return alpaka::getExtents(buffer).prod(); });
 
@@ -83,7 +82,7 @@ namespace cms::alpakatools::multiblas {
     DeviceAtomicT *partial;
 
     const cms::alpakatools::VecArray<Tx *, nSrc> x;
-    mutable cms::alpakatools::VecArray<Ty *, nSrc> y;
+    cms::alpakatools::VecArray<Ty *, nSrc> y;
 
     CountT *count;
 
@@ -92,50 +91,50 @@ namespace cms::alpakatools::multiblas {
     const Idx max_range;
 
     TransformReduceArgs(reducer_params_t &params, const std::vector<XBufT> &x_, std::vector<YBufT> &y_)
-        : partial_stride(params.get_partial_stride()),
-          result_d(params.get_device_reduce_ptr()),
-          partial(params.get_partial_ptr()),
+        : partial_stride(params.getPartialStride()),
+          result_d(params.getDeviceReducePtr()),
+          partial(params.getPartialPtr()),
           x(init_vec_array<XBufT>(x_)),
           y(init_vec_array<YBufT>(y_)),
-          count(params.get_count_ptr()),
+          count(params.getCountPtr()),
           reducer_params(params),
-          max_range(get_max_range(y_)) {}
+          max_range(getMaxRange(y_)) {}
 
     TransformReduceArgs(reducer_params_t &params, Idx const compute_range)
-        : result_d(params.get_device_reduce_ptr()),
-          partial(params.get_partial_ptr()),
-          count(params.get_count_ptr()),
+        : result_d(params.getDeviceReducePtr()),
+          partial(params.getPartialPtr()),
+          count(params.getCountPtr()),
           reducer_params(params),
           max_range(compute_range) {}
 
     template <typename TQueue>
-    auto fetch_data(TQueue queue, cms::alpakatools::host_buffer<SystemAtomicT[]> &host_results) const {
+    auto fetchData(TQueue queue, cms::alpakatools::host_buffer<SystemAtomicT[]> &host_results) const {
       static_assert(host_reduction);
-      reducer_params.fetch_reduce_data(queue, host_results);
+      reducer_params.fetchReduceData(queue, host_results);
     }
 
-    auto get_partial_stride() const { return reducer_params.get_partial_stride(); }
+    auto getPartialStride() const { return reducer_params.getPartialStride(); }
 
-    auto get_reducer_limit() const { return reducer_params.get_partial_upper_limit(); }
+    auto getReducerLimit() const { return reducer_params.getPartialUpperLimit(); }
 
-    auto get_max_range() const { return max_range; }
+    auto getMaxRange() const { return max_range; }
 
     template <extfloat::ExtendedFloatType T>
-    ALPAKA_FN_ACC void StorePartial(T const val, const std::uint32_t idx) const {
+    ALPAKA_FN_ACC void storePartial(T const val, const std::uint32_t idx) const {
       static_assert(std::is_convertible_v<extfloat::floating_value_t<T>, DeviceAtomicT>);
 
-      partial[idx] = static_cast<DeviceAtomicT>(reduce::HighComponent(val));
-      partial[idx + partial_stride] = static_cast<DeviceAtomicT>(reduce::LowComponent(val));
+      partial[idx] = static_cast<DeviceAtomicT>(reduce::highComponent(val));
+      partial[idx + partial_stride] = static_cast<DeviceAtomicT>(reduce::lowComponent(val));
     }
 
     template <typename T>
       requires std::is_convertible_v<T, DeviceAtomicT>
-    ALPAKA_FN_ACC void StorePartial(T const val, const std::uint32_t idx) const {
+    ALPAKA_FN_ACC void storePartial(T const val, const std::uint32_t idx) const {
       partial[idx] = static_cast<DeviceAtomicT>(val);
     }
 
     template <extfloat::ExtendedFloatType T>
-    ALPAKA_FN_ACC T LoadPartial(const std::uint32_t idx) const {
+    ALPAKA_FN_ACC T loadPartial(const std::uint32_t idx) const {
       using BaseFloat = typename extfloat::floating_value_t<T>;
 
       BaseFloat const val_hi = static_cast<DeviceAtomicT>(partial[idx]);
@@ -146,7 +145,7 @@ namespace cms::alpakatools::multiblas {
 
     template <typename T>
       requires std::is_convertible_v<T, DeviceAtomicT>
-    ALPAKA_FN_ACC T LoadPartial(const std::uint32_t idx) const {
+    ALPAKA_FN_ACC T loadPartial(const std::uint32_t idx) const {
       T const val = static_cast<T>(partial[idx]);
       return val;
     }
@@ -163,21 +162,21 @@ namespace cms::alpakatools::multiblas {
 
     MultiSrcTransformReducer(TransformReducerT f, const Args &args) : args(args), f(f) {}
 
-    auto GetReducerLimit() const { return args.get_reducer_limit(); }
+    auto getReducerLimit() const { return args.getReducerLimit(); }
 
-    auto GetMaxRange() const { return args.get_max_range(); }
+    auto getMaxRange() const { return args.getMaxRange(); }
 
     template <typename TQueue>
-    auto HostReducedValues(TQueue const &queue) const {
+    auto hostReducedValues(TQueue const &queue) const {
       using DataT = typename Args::DataT;
       using SystemAtomicT = typename Args::SystemAtomicT;
 
-      const auto partial_stride = args.get_partial_stride();
+      const auto partial_stride = args.getPartialStride();
       auto result_h = cms::alpakatools::make_host_buffer<SystemAtomicT[]>(queue, partial_stride);
 
       //alpaka::memset(queue, result_h, 0);
 
-      args.template fetch_data<TQueue>(queue, result_h);
+      args.template fetchData<TQueue>(queue, result_h);
 
       std::vector<DataT> values(Args::nSrc);
 
@@ -191,7 +190,7 @@ namespace cms::alpakatools::multiblas {
     }
 
     template <typename TQueue>
-    auto DeviceReducedValues(TQueue const &queue) const {
+    auto deviceReducedValues(TQueue const &queue) const {
       using ReduceT = typename TransformReducerT::ReduceT;
 
       auto values = alpaka::allocBuf<ReduceT, Idx>(alpaka::getDev(queue), Args::nSrc);
@@ -242,7 +241,7 @@ namespace cms::alpakatools::multiblas {
       auto const gridDim_x = alpaka::getWorkDiv<alpaka::Grid, alpaka::Blocks>(acc)[lDim];
       auto const [blockDim_y, blockDim_x] = block_2d(acc);
 
-      TransformerT transformer = f.GetTransformer();
+      TransformerT transformer = f.transformer();
 
       auto i(static_cast<std::uint32_t>(threadIdx_x + blockIdx_x * blockDim_x) + begin);
 
@@ -252,9 +251,9 @@ namespace cms::alpakatools::multiblas {
       static_assert((cms::alpakatools::is_VecArray_v<Xtype> and cms::alpakatools::is_VecArray_v<Ytype>),
                     "All arguments must be of type cms::alpakatools::VecArray<T, N>.");
 
-      ReducerT reducer = f.GetReducer();
+      ReducerT reducer = f.reducer();
 
-      auto out = TransformReducerT::Init();
+      auto out = TransformReducerT::init();
 
       while (i < end) {
         auto reduce_val = transformer(acc, args.x, args.y, i, 0, batch_idx);
@@ -267,7 +266,7 @@ namespace cms::alpakatools::multiblas {
       if (gridDim_x == 1) {
         if (is_master_thread) {
           auto d_result = args.result_d;
-          d_result[batch_idx] = reduce::ReducerResult(out);
+          d_result[batch_idx] = reduce::reducerResult(out);
         }
         return;
       }
@@ -279,7 +278,7 @@ namespace cms::alpakatools::multiblas {
       CountT *count = static_cast<CountT *>(args.count);
 
       if (is_master_thread) {
-        args.StorePartial(out, blockIdx_x + gridDim_x * batch_idx);
+        args.storePartial(out, blockIdx_x + gridDim_x * batch_idx);
 
         alpaka::mem_fence(acc, alpaka::memory_scope::Device{});
         unsigned int value =
@@ -293,10 +292,10 @@ namespace cms::alpakatools::multiblas {
       if (isLastBlockDone[batch_idx]) {
         auto s = threadIdx_y * blockDim_x + threadIdx_x;
 
-        auto accum = TransformReducerT::Init();
+        auto accum = TransformReducerT::init();
 
         while (s < gridDim_x) {
-          auto const val = args.template LoadPartial<decltype(accum)>(batch_idx * gridDim_x + s);
+          auto const val = args.template loadPartial<decltype(accum)>(batch_idx * gridDim_x + s);
 
           accum = reducer(accum, val);
 
@@ -307,7 +306,7 @@ namespace cms::alpakatools::multiblas {
 
         if (is_master_thread) {
           auto d_result = args.result_d;
-          d_result[batch_idx] = reduce::ReducerResult(out);
+          d_result[batch_idx] = reduce::reducerResult(out);
         }
       }
     }

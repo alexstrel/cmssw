@@ -13,8 +13,9 @@ namespace cms::alpakatools {
   * 32 or 64 bits.
   **/
   template <typename T>
-  concept AtomicCompatibleScalar = (std::integral<std::remove_cvref_t<T>> || std::floating_point<std::remove_cvref_t<T>>) &&
-                         (sizeof(std::remove_cvref_t<T>) == 4 || sizeof(std::remove_cvref_t<T>) == 8);
+  concept AtomicCompatibleScalar =
+      (std::integral<std::remove_cvref_t<T>> || std::floating_point<std::remove_cvref_t<T>>) &&
+      (sizeof(std::remove_cvref_t<T>) == 4 || sizeof(std::remove_cvref_t<T>) == 8);
 
   /**
   * Trait used to extract the underlying scalar type used for atomic operations.

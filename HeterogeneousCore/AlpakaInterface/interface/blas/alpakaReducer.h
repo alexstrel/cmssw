@@ -107,33 +107,33 @@ namespace cms::alpakatools {
     };
 
     template <std::floating_point T>
-    constexpr auto HighComponent(T const& x) noexcept {
+    constexpr auto highComponent(T const& x) noexcept {
       return x;
     }
 
     template <extfloat::ExtendedFloatType T>
-    constexpr auto HighComponent(T const& x) noexcept {
-      return x.HighComponent();
+    constexpr auto highComponent(T const& x) noexcept {
+      return x.highComponent();
     }
 
     template <std::floating_point T>
-    constexpr auto LowComponent(T const& x) noexcept {
+    constexpr auto lowComponent(T const& x) noexcept {
       return static_cast<T>(0);
     }
 
     template <extfloat::ExtendedFloatType T>
-    constexpr auto LowComponent(T const& x) noexcept {
-      return x.LowComponent();
+    constexpr auto lowComponent(T const& x) noexcept {
+      return x.lowComponent();
     }
 
     template <std::floating_point T>
-    constexpr auto ReducerResult(T const& x) noexcept {
+    constexpr auto reducerResult(T const& x) noexcept {
       return x;
     }
 
     template <extfloat::ExtendedFloatType T>
-    constexpr auto ReducerResult(T const& x) noexcept {
-      return x.Aggregate();
+    constexpr auto reducerResult(T const& x) noexcept {
+      return x.aggregate();
     }
 
     /**
@@ -143,11 +143,11 @@ namespace cms::alpakatools {
     struct plus {
       static constexpr bool use_augmented_reduction = extfloat::is_extended_float<std::remove_cvref_t<T>>::value;
 
-      using reduce_t = T;
-      using reducer_t = plus<reduce_t>;
+      using ReduceT = T;
+      using ReducerT = plus<ReduceT>;
 
-      static constexpr reduce_t apply(reduce_t a, reduce_t b) { return a + b; }
-      constexpr reduce_t operator()(reduce_t a, reduce_t b) const { return apply(a, b); }
+      static constexpr ReduceT apply(ReduceT a, ReduceT b) { return a + b; }
+      constexpr ReduceT operator()(ReduceT a, ReduceT b) const { return apply(a, b); }
     };
 
   }  // namespace reduce

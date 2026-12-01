@@ -47,7 +47,7 @@ namespace cms::alpakatools::multiblas {
             CreateResources CreateResources,
             bool DoSiteUnroll,
             typename Queue>
-  auto make_transform_reduce_policy(Queue &queue) {
+  auto makeTransformReducePolicy(Queue &queue) {
     return TransformReducePolicy<TAcc, Queue, NSrc, CopyKind, CreateResources, DoSiteUnroll>{queue};
   }
 
@@ -65,7 +65,7 @@ namespace cms::alpakatools::multiblas {
 
     using TransformerT = Transformer;
     using ReducerT = Reducer;
-    using ReduceT = typename Reducer::reduce_t;
+    using ReduceT = typename Reducer::ReduceT;
 
     using ReduceBaseT = typename decltype([] {
       if constexpr (extfloat::is_extended_float<ReduceT>::value) {
@@ -90,7 +90,7 @@ namespace cms::alpakatools::multiblas {
     constexpr bool use_augmented_reduction = ReducerT::use_augmented_reduction;
 
     auto reduce_bufs =
-        cms::alpakatools::reduce::create_reduction_resources<AccT, QueueT, ReduceBaseT, use_augmented_reduction>(
+        cms::alpakatools::reduce::createReductionResources<AccT, QueueT, ReduceBaseT, use_augmented_reduction>(
             policy.queue, nSrc);
 
     auto msrc_tr = instantiateTransformReducer<nSrc, TXBufAcc, TYBufAcc, ReduceT>(
@@ -99,11 +99,11 @@ namespace cms::alpakatools::multiblas {
     Idx const range = end - begin;
 
     std::cout << "Range:  " << range << " : begin " << begin << " :: end " << end << ", max range "
-              << msrc_tr.GetMaxRange() << std::endl;
+              << msrc_tr.getMaxRange() << std::endl;
 
-    assert(range <= msrc_tr.GetMaxRange());
+    assert(range <= msrc_tr.getMaxRange());
 
-    std::cout << "Reduction buffer limit:  " << msrc_tr.GetReducerLimit() << std::endl;
+    std::cout << "Reduction buffer limit:  " << msrc_tr.getReducerLimit() << std::endl;
 
     constexpr std::uint32_t N = 4;
 
@@ -115,7 +115,7 @@ namespace cms::alpakatools::multiblas {
     Idx const max_grid_x_dim = (range + block_x_dim - 1) / block_x_dim;
 
     Idx const grid_x_dim =
-        max_grid_x_dim * nSrc <= msrc_tr.GetReducerLimit() ? max_grid_x_dim : msrc_tr.GetReducerLimit() / nSrc;
+        max_grid_x_dim * nSrc <= msrc_tr.getReducerLimit() ? max_grid_x_dim : msrc_tr.getReducerLimit() / nSrc;
 
     std::cout << "Launch configuration: x dim blocks " << block_x_dim << ", x dim grid  " << grid_x_dim << std::endl;
 
@@ -127,9 +127,9 @@ namespace cms::alpakatools::multiblas {
     alpaka::exec<AccT>(policy.queue, workDiv, msrc_tr, begin, end);
 
     if constexpr (TPolicy::copy_to_host) {
-      return msrc_tr.template HostReducedValues<QueueT>(policy.queue);
+      return msrc_tr.template hostReducedValues<QueueT>(policy.queue);
     } else {
-      return msrc_tr.template DeviceReducedValues<QueueT>(policy.queue);
+      return msrc_tr.template deviceReducedValues<QueueT>(policy.queue);
     }
   }
 

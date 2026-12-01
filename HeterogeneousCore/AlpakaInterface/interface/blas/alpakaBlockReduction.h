@@ -7,7 +7,7 @@
 
 #include <utility>
 
-namespace ALPAKA_ACCELERATOR_NAMESPACE::multireduce {
+namespace multireduce {
 
   using namespace cms::alpakatools;
 
@@ -41,9 +41,9 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::multireduce {
       using ReducerT = typename TransformReducerT::ReducerT;
       using ReduceT = typename TransformReducerT::ReduceT;
 
-      auto accum = TransformReducerT::Init(in);
+      auto accum = TransformReducerT::init(in);
 
-      ReducerT r = f.GetReducer();
+      ReducerT r = f.reducer();
 
       if (isFullWarp(acc)) {
         accum = all ? warpReduce<TAcc, ReduceT, ReducerT, true>(acc, accum, laneIdx, r)
@@ -162,10 +162,10 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::multireduce {
       if (laneIdx == 0) {
         auto smem_cache = sdata.template as<accum_t>();
         if constexpr (std::is_floating_point_v<decltype(res)> || extfloat::is_extended_float<decltype(res)>::value) {
-          smem_cache[warpIdx_x + batch * w_items_x] = reduce::HighComponent(res);
+          smem_cache[warpIdx_x + batch * w_items_x] = reduce::highComponent(res);
           if constexpr (extfloat::is_extended_float<decltype(res)>::value) {
             constexpr std::size_t stride = n / 2;
-            smem_cache[warpIdx_x + batch * w_items_x + stride] = reduce::LowComponent(res);
+            smem_cache[warpIdx_x + batch * w_items_x + stride] = reduce::lowComponent(res);
           }
         } else {
           const std::size_t stride = w_items_x * blockDim_z;
@@ -210,11 +210,11 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::multireduce {
 
         if (threadIdx_x == 0) {
           if constexpr (std::is_floating_point_v<decltype(res)> || extfloat::is_extended_float<decltype(res)>::value) {
-            smem_cache[0 + batch * w_items_x] = reduce::HighComponent(res);
+            smem_cache[0 + batch * w_items_x] = reduce::highComponent(res);
             if constexpr (extfloat::is_extended_float<decltype(res)>::value) {
               constexpr std::size_t stride = n / 2;
 
-              smem_cache[0 + batch * w_items_x + stride] = reduce::LowComponent(res);
+              smem_cache[0 + batch * w_items_x + stride] = reduce::lowComponent(res);
             }
           } else {
             const std::size_t stride = w_items_x * blockDim_z;
@@ -246,5 +246,5 @@ namespace ALPAKA_ACCELERATOR_NAMESPACE::multireduce {
       return res;
     }
   };
-}  // namespace ALPAKA_ACCELERATOR_NAMESPACE::multireduce
+}  // namespace multireduce
 #endif

@@ -12,7 +12,7 @@ namespace cms::alpakatools::blas {
 #ifdef __HIP_DEVICE_COMPILE__
 
 #if !((HIP_VERSION_MAJOR >= 7) || (HIP_VERSION >= 60200000 && defined(HIP_ENABLE_WARP_SYNC_BUILTINS)))
-#warning "HIP Version is not supported."
+#error "HIP Version is not supported."
 #endif
 
 #endif
@@ -268,20 +268,7 @@ namespace cms::alpakatools::blas {
     ALPAKA_FN_ACC ALPAKA_FN_INLINE auto match_any_mask(TAcc const& acc, TMask const mask, T val) -> TMask {
       TMask res{};
 #if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-
-#if __CUDA_ARCH__ >= 700 || ALPAKA_ACC_GPU_HIP_ENABLED
       res = __match_any_sync(mask, val);
-#else
-      constexpr unsigned int w_extent = alpaka::warp::getSizeCompileTime<TAcc>();
-      unsigned int match = 0;
-      for (int iter_lane_idx = 0; iter_lane_idx < w_extent; ++iter_lane_idx) {
-        T iter_val = __shfl_sync(mask, val, iter_lane_idx, w_extent);
-        const unsigned int iter_lane_mask = 1 << iter_lane_idx;
-        if (iter_val == val)
-          match |= iter_lane_mask;
-      }
-      res = match & mask;
-#endif
 #else
       res = mask;
 #endif

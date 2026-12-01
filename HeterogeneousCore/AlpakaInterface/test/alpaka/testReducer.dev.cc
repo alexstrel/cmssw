@@ -164,11 +164,11 @@ int main() {
     using init_t = cms::alpakatools::reduce::Set<Reduce_t>;
 
     auto policy =
-        cms::alpakatools::multiblas::make_transform_reduce_policy<Acc3D,
-                                                                  nSrc,
-                                                                  cms::alpakatools::multiblas::CopyKind::CopyToHost,
-                                                                  cms::alpakatools::multiblas::CreateResources::Yes,
-                                                                  false>(computeQueue);
+        cms::alpakatools::multiblas::makeTransformReducePolicy<Acc3D,
+                                                               nSrc,
+                                                               cms::alpakatools::multiblas::CopyKind::CopyToHost,
+                                                               cms::alpakatools::multiblas::CreateResources::Yes,
+                                                               false>(computeQueue);
 
     std::cout << "Check policy " << policy.nSrc << std::endl;
 
