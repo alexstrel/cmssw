@@ -132,7 +132,7 @@ namespace multireduce {
 
       using accum_t = typename decltype([] {
         if constexpr (extfloat::ExtendedFloatType<ReduceT>) {
-          return std::type_identity<extfloat::floating_value_t<ReduceT>>{};
+          return std::type_identity<extfloat::FloatingValueT<ReduceT>>{};
         } else {
           return std::type_identity<atomic_type_t<ReduceT>>{};
         }

@@ -121,15 +121,18 @@ namespace cms::alpakatools::blas {
  */
 
     template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+               std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
     ALPAKA_FN_ACC ALPAKA_FN_INLINE void syncWarpThreads_mask(TAcc const& acc, TMask const mask) {
       if (mask == 0)
-        return;  //early return for the trivial mask
-
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-      // Alpaka CUDA/HIP backend
+        return;          //early return for the trivial mask
       __syncwarp(mask);  // Synchronize all threads within a subset of lanes in the warp
-#endif
-      // No-op for CPU accelerators
+    }
+
+    template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE void syncWarpThreads_mask(TAcc const& acc, TMask const mask) {
+      return;  // Synchronize all threads within a subset of lanes in the warp
     }
 
     /**
@@ -148,13 +151,18 @@ namespace cms::alpakatools::blas {
  *         whose 'pred' evaluates to 'true'.
  */
     template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+               std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
     ALPAKA_FN_ACC ALPAKA_FN_INLINE auto ballot_mask(TAcc const& acc, TMask const mask, int pred) -> TMask {
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
       return __ballot_sync(mask, pred);
-#else
-      return pred == 0 ? static_mask<TMask>(0) : mask;
-#endif
     }
+
+    template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto ballot_mask(TAcc const& acc, TMask const mask, int pred) -> TMask {
+      return pred == 0 ? static_mask<TMask>(0) : mask;
+    }
+
     /**
  * @brief Masked warp shuffle from a source lane.
  *
@@ -173,17 +181,20 @@ namespace cms::alpakatools::blas {
     template <alpaka::concepts::Acc TAcc,
               typename T,
               typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
-      requires std::is_arithmetic_v<T>
+      requires std::is_arithmetic_v<T> && (std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+                                           std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
     ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
         -> T {
-      T res{};
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-      res = __shfl_sync(mask, var, srcLane, width);  // Synchronize all threads within a warp
-#else
-      res = var;
-#endif
+      return __shfl_sync(mask, var, srcLane, width);  // Synchronize all threads within a warp
+    }
 
-      return res;
+    template <alpaka::concepts::Acc TAcc,
+              typename T,
+              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_arithmetic_v<T> && std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
+        -> T {
+      return var;
     }
 
     /**
@@ -201,7 +212,7 @@ namespace cms::alpakatools::blas {
  * @return The value of 'var' from the source lane, or an unspecified value if
  *         the source lane is inactive or out of range.
  */
-
+#if 0
     template <alpaka::concepts::Acc TAcc,
               typename T,
               typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
@@ -215,6 +226,26 @@ namespace cms::alpakatools::blas {
       res = var;
 #endif
       return res;
+    }
+#endif
+
+    template <alpaka::concepts::Acc TAcc,
+              typename T,
+              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_arithmetic_v<T> && (std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+                                           std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_down_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
+        -> T {
+      return __shfl_down_sync(mask, var, srcLane, width);
+    }
+
+    template <alpaka::concepts::Acc TAcc,
+              typename T,
+              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_arithmetic_v<T> && std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_down_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
+        -> T {
+      return var;
     }
 
     /**
@@ -248,6 +279,25 @@ namespace cms::alpakatools::blas {
       return res;
     }
 
+    template <alpaka::concepts::Acc TAcc,
+              typename T,
+              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_arithmetic_v<T> && (std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+                                           std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_up_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
+        -> T {
+      return __shfl_up_sync(mask, var, srcLane, width);
+    }
+
+    template <alpaka::concepts::Acc TAcc,
+              typename T,
+              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_arithmetic_v<T> && std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_up_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
+        -> T {
+      return var;
+    }
+
     /**
  * @brief Masked warp-wide match-any operation.
  *
@@ -264,15 +314,18 @@ namespace cms::alpakatools::blas {
     template <alpaka::concepts::Acc TAcc,
               typename T,
               typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
-      requires std::is_arithmetic_v<T>
+      requires std::is_arithmetic_v<T> && (std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+                                           std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
     ALPAKA_FN_ACC ALPAKA_FN_INLINE auto match_any_mask(TAcc const& acc, TMask const mask, T val) -> TMask {
-      TMask res{};
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-      res = __match_any_sync(mask, val);
-#else
-      res = mask;
-#endif
-      return res;
+      return __match_any_sync(mask, val);
+    }
+
+    template <alpaka::concepts::Acc TAcc,
+              typename T,
+              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+      requires std::is_arithmetic_v<T> && std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto match_any_mask(TAcc const& acc, TMask const mask, T val) -> TMask {
+      return mask;
     }
 
   }  // namespace warp
@@ -289,16 +342,21 @@ namespace cms::alpakatools::blas {
  */
 
   template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+    requires std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt>
   ALPAKA_FN_ACC ALPAKA_FN_INLINE auto brev(TAcc const& acc, TMask const mask) -> TMask {
-    TMask res{0};
-#if defined(__CUDA_ARCH__)
-    res = __brev(mask);
-#elif defined(__HIP_DEVICE_COMPILE__)
-    res = __brevll(mask);
-#else
-    res = mask;
-#endif
-    return res;
+    return __brev(mask);
+  }
+
+  template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+    requires std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto brev(TAcc const& acc, TMask const mask) -> TMask {
+    return __brevll(mask);
+  }
+
+  template <alpaka::concepts::Acc TAcc, typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+    requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto brev(TAcc const& acc, TMask const mask) -> TMask {
+    return mask;
   }
 
   /**
@@ -312,16 +370,21 @@ namespace cms::alpakatools::blas {
  * @return The number of leading zero bits in the lower 32/64 bits of 'mask'.
  */
   template <alpaka::concepts::Acc TAcc, typename MaskType = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+    requires std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt>
   ALPAKA_FN_ACC ALPAKA_FN_INLINE auto clz(TAcc const& acc, MaskType const mask) -> uint32_t {
-    uint32_t res{0};
-#if defined(__CUDA_ARCH__)
-    res = __clz(mask);
-#elif defined(__HIP_DEVICE_COMPILE__)
-    res = __clzll(mask);
-#else
-    res = mask == 0 ? 1 : 0;
-#endif
-    return res;
+    return __clz(mask);
+  }
+
+  template <alpaka::concepts::Acc TAcc, typename MaskType = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+    requires std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto clz(TAcc const& acc, MaskType const mask) -> uint32_t {
+    return __clzll(mask);
+  }
+
+  template <alpaka::concepts::Acc TAcc, typename MaskType = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
+    requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto clz(TAcc const& acc, MaskType const mask) -> uint32_t {
+    return mask == 0 ? 1 : 0;
   }
 
 }  // namespace cms::alpakatools::blas

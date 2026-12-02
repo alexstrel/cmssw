@@ -137,7 +137,7 @@ namespace extfloat {
   };
 
   template <typename T>
-  using floating_value_t = typename floating_value<std::remove_cvref_t<T>>::type;
+  using FloatingValueT = typename floating_value<std::remove_cvref_t<T>>::type;
 
   template <std::floating_point T>
   constexpr ExtendedFloat<T> operator+(ExtendedFloat<T> const& x, ExtendedFloat<T> const& y) {
@@ -181,55 +181,56 @@ namespace extfloat {
 
 }  // namespace extfloat
 
-/**
+namespace multireduce {
+  /**
  * @brief Compute warp size
  *
  * @param mask Input lane index in the warp
  * 
  * @return compute lane mask:
  */
-template <alpaka::concepts::Acc TAcc>
-  requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
-           std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
-ALPAKA_FN_ACC ALPAKA_FN_INLINE bool isFullWarp(TAcc const& acc) {
-  using warp_mask_t = decltype(alpaka::warp::activemask(acc));
+  template <alpaka::concepts::Acc TAcc>
+    requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+             std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE bool isFullWarp(TAcc const& acc) {
+    using warp_mask_t = decltype(alpaka::warp::activemask(acc));
 
-  constexpr std::uint32_t w_extent = alpaka::warp::getSizeCompileTime<TAcc>();
+    constexpr std::uint32_t w_extent = alpaka::warp::getSizeCompileTime<TAcc>();
 
-  warp_mask_t const mask = alpaka::warp::activemask(acc);
+    warp_mask_t const mask = alpaka::warp::activemask(acc);
 
-  std::uint32_t const nActiveLanes = alpaka::popcount(acc, mask);
+    std::uint32_t const nActiveLanes = alpaka::popcount(acc, mask);
 
-  return nActiveLanes == w_extent;
-}
+    return nActiveLanes == w_extent;
+  }
 
-template <alpaka::concepts::Acc TAcc>
-  requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
-ALPAKA_FN_ACC ALPAKA_FN_INLINE bool isFullWarp(TAcc const& acc) {
-  return true;
-}
+  template <alpaka::concepts::Acc TAcc>
+    requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE bool isFullWarp(TAcc const& acc) {
+    return true;
+  }
 
-/**
+  /**
  * @brief Compute warp size
  *
  * @param mask Input lane index in the warp
  * 
  * @return compute lane mask:
  */
-template <alpaka::concepts::Acc TAcc>
-  requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
-           std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
-ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
-  return alpaka::warp::getSizeCompileTime<TAcc>();
-}
+  template <alpaka::concepts::Acc TAcc>
+    requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
+             std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
+    return alpaka::warp::getSizeCompileTime<TAcc>();
+  }
 
-template <alpaka::concepts::Acc TAcc>
-  requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
-ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
-  return 1;
-}
+  template <alpaka::concepts::Acc TAcc>
+    requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
+    return 1;
+  }
 
-/**
+  /**
  * @brief Check that given lane is active in the custom lane mask
  *
  * @param mask Input mask.
@@ -237,13 +238,13 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
  * 
  * @return True if active, otherwise false.
  */
-template <alpaka::concepts::Acc TAcc>
-constexpr auto isWorkLane(decltype(alpaka::warp::activemask(std::declval<TAcc&>())) const work_mask,
-                          std::uint32_t const lane_idx) -> bool {
-  return ((work_mask >> lane_idx) & 1);
-}
+  template <alpaka::concepts::Acc TAcc>
+  constexpr auto isWorkLane(decltype(alpaka::warp::activemask(std::declval<TAcc&>())) const work_mask,
+                            std::uint32_t const lane_idx) -> bool {
+    return ((work_mask >> lane_idx) & 1);
+  }
 
-/**
+  /**
  * @brief Returns logical index for a given physical lane index based on custom lane mask.
  *
  * @tparam TAcc Alpaka accelerator type.
@@ -254,20 +255,20 @@ constexpr auto isWorkLane(decltype(alpaka::warp::activemask(std::declval<TAcc&>(
  * 
  * @return Index of the lane in the mask 
  */
-template <alpaka::concepts::Acc TAcc>
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto getLogicalLaneIdx(TAcc const& acc,
-                                                      decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
-                                                          const mask,
-                                                      std::uint32_t const lane_idx) -> std::uint32_t {
-  if (lane_idx == 0)
-    return lane_idx;  // nothing to do, phys idx coincide with the logical one.
-  using TMask = decltype(mask);
+  template <alpaka::concepts::Acc TAcc>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto getLogicalLaneIdx(TAcc const& acc,
+                                                        decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
+                                                            const mask,
+                                                        std::uint32_t const lane_idx) -> std::uint32_t {
+    if (lane_idx == 0)
+      return lane_idx;  // nothing to do, phys idx coincide with the logical one.
+    using TMask = decltype(mask);
 
-  const TMask lane_mask = mask & ((static_cast<TMask>(1U) << lane_idx) - 1);
-  return alpaka::popcount(acc, lane_mask);  // Count 1s below current lane
-}
+    const TMask lane_mask = mask & ((static_cast<TMask>(1U) << lane_idx) - 1);
+    return alpaka::popcount(acc, lane_mask);  // Count 1s below current lane
+  }
 
-/**
+  /**
  * @brief Returns physical lane index for a given logical lane index based on custom lane mask.
  *
  * @tparam TAcc Alpaka accelerator type.
@@ -278,27 +279,27 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto getLogicalLaneIdx(TAcc const& acc,
  * 
  * @return Physical index of the lane in the mask 
  */
-template <alpaka::concepts::Acc TAcc>
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto getPhysicalLaneIdx(TAcc const& acc,
-                                                       decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
-                                                           const mask,
-                                                       std::int32_t logical_lane_idx) -> std::uint32_t {
-  using signed_TMask = std::make_signed_t<std::remove_cvref_t<decltype(mask)>>;
+  template <alpaka::concepts::Acc TAcc>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto getPhysicalLaneIdx(TAcc const& acc,
+                                                         decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
+                                                             const mask,
+                                                         std::int32_t logical_lane_idx) -> std::uint32_t {
+    using signed_TMask = std::make_signed_t<std::remove_cvref_t<decltype(mask)>>;
 
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
-    return 0;
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return 0;
 
-  signed_TMask m = mask;
+    signed_TMask m = mask;
 
-  while (logical_lane_idx--)
-    m &= (m - 1);
+    while (logical_lane_idx--)
+      m &= (m - 1);
 
-  const auto pos = alpaka::ffs(acc, m);
+    const auto pos = alpaka::ffs(acc, m);
 
-  return static_cast<std::uint32_t>(pos - 1);
-}
+    return static_cast<std::uint32_t>(pos - 1);
+  }
 
-/**
+  /**
  * @brief generic warp reduction
  *
  * @tparam TAcc Alpaka accelerator type.
@@ -310,125 +311,125 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto getPhysicalLaneIdx(TAcc const& acc,
  * @return return reduced value (propagated to all lanes in the mask by default)
  */
 
-template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
-  requires std::is_arithmetic_v<ReduceT>
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
-                                               ReduceT const in,
-                                               std::uint32_t const lane_idx,
-                                               const ReducerT func) -> ReduceT {
-  constexpr unsigned int w_extent = getWarpSize<TAcc>();
+  template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
+    requires std::is_arithmetic_v<ReduceT>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
+                                                 ReduceT const in,
+                                                 std::uint32_t const lane_idx,
+                                                 const ReducerT func) -> ReduceT {
+    constexpr unsigned int w_extent = getWarpSize<TAcc>();
 
-  ReduceT result = in;
+    ReduceT result = in;
 
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return result;
+
+    CMS_UNROLL_LOOP
+    for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
+      auto const val = alpaka::warp::shfl_down(acc, result, offset, w_extent);
+
+      result = func(result, val);
+    }
+
+    if constexpr (all)
+      result = alpaka::warp::shfl(acc, result, 0, w_extent);
+
     return result;
-
-  CMS_UNROLL_LOOP
-  for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
-    auto const val = alpaka::warp::shfl_down(acc, result, offset, w_extent);
-
-    result = func(result, val);
   }
 
-  if constexpr (all)
-    result = alpaka::warp::shfl(acc, result, 0, w_extent);
-
-  return result;
-}
-
-/*
+  /*
    * Same as above but for extended float reductions
    */
 
-template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
-  requires(extfloat::is_extended_float<std::remove_cvref_t<ReduceT>>::value)
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
-                                               ReduceT const& in,
-                                               std::uint32_t const lane_idx,
-                                               const ReducerT func) -> ReduceT {
-  using BaseFloatT = extfloat::floating_value_t<ReduceT>;
+  template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
+    requires(extfloat::is_extended_float<std::remove_cvref_t<ReduceT>>::value)
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
+                                                 ReduceT const& in,
+                                                 std::uint32_t const lane_idx,
+                                                 const ReducerT func) -> ReduceT {
+    using BaseFloatT = extfloat::FloatingValueT<ReduceT>;
 
-  constexpr unsigned int w_extent = getWarpSize<TAcc>();
+    constexpr unsigned int w_extent = getWarpSize<TAcc>();
 
-  ReduceT result = in;
+    ReduceT result = in;
 
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return result;
+
+    using warp_mask_t = decltype(alpaka::warp::activemask(acc));
+
+    warp_mask_t work_mask = alpaka::warp::activemask(acc);
+
+    CMS_UNROLL_LOOP
+    for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
+      BaseFloatT hi =
+          cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result.highComponent(), offset, w_extent);
+      BaseFloatT lo =
+          cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result.lowComponent(), offset, w_extent);
+
+      work_mask = work_mask >> offset;
+      if (isWorkLane<TAcc>(work_mask, lane_idx) == false)
+        break;
+
+      result = func(result, ReduceT{hi, lo});
+    }
+
+    if constexpr (all) {
+      BaseFloatT hi = alpaka::warp::shfl(acc, result.highComponent(), 0, w_extent);
+      BaseFloatT lo = alpaka::warp::shfl(acc, result.lowComponent(), 0, w_extent);
+
+      return ReduceT{hi, lo};
+    }
+
     return result;
-
-  using warp_mask_t = decltype(alpaka::warp::activemask(acc));
-
-  warp_mask_t work_mask = alpaka::warp::activemask(acc);
-
-  CMS_UNROLL_LOOP
-  for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
-    BaseFloatT hi =
-        cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result.highComponent(), offset, w_extent);
-    BaseFloatT lo =
-        cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result.lowComponent(), offset, w_extent);
-
-    work_mask = work_mask >> offset;
-    if (isWorkLane<TAcc>(work_mask, lane_idx) == false)
-      break;
-
-    result = func(result, ReduceT{hi, lo});
   }
 
-  if constexpr (all) {
-    BaseFloatT hi = alpaka::warp::shfl(acc, result.highComponent(), 0, w_extent);
-    BaseFloatT lo = alpaka::warp::shfl(acc, result.lowComponent(), 0, w_extent);
-
-    return ReduceT{hi, lo};
-  }
-
-  return result;
-}
-
-/*
+  /*
    * Same as above but for VecArray reductions
    */
-template <alpaka::concepts::Acc TAcc, typename ReduceT, int N, typename ReducerT, bool all = true>
-  requires(VecArrayReducer<ReducerT, ReduceT, N> && std::is_arithmetic_v<ReduceT>)
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
-                                               cms::alpakatools::VecArray<ReduceT, N> const& in,
-                                               std::uint32_t const lane_idx,
-                                               const ReducerT func) -> cms::alpakatools::VecArray<ReduceT, N> {
-  constexpr unsigned int w_extent = getWarpSize<TAcc>();
+  template <alpaka::concepts::Acc TAcc, typename ReduceT, int N, typename ReducerT, bool all = true>
+    requires(VecArrayReducer<ReducerT, ReduceT, N> && std::is_arithmetic_v<ReduceT>)
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
+                                                 cms::alpakatools::VecArray<ReduceT, N> const& in,
+                                                 std::uint32_t const lane_idx,
+                                                 const ReducerT func) -> cms::alpakatools::VecArray<ReduceT, N> {
+    constexpr unsigned int w_extent = getWarpSize<TAcc>();
 
-  cms::alpakatools::VecArray<ReduceT, N> result = in;
+    cms::alpakatools::VecArray<ReduceT, N> result = in;
 
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return result;
+
+    using warp_mask_t = decltype(alpaka::warp::activemask(acc));
+
+    warp_mask_t work_mask = alpaka::warp::activemask(acc);
+
+    CMS_UNROLL_LOOP
+    for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
+      cms::alpakatools::VecArray<ReduceT, N> tmp{};
+      CMS_UNROLL_LOOP
+      for (int i = 0; i < N; i++) {
+        tmp[i] = cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result[i], offset, w_extent);
+      }
+
+      work_mask = work_mask >> offset;
+      if (isWorkLane<TAcc>(work_mask, lane_idx) == false)
+        break;
+
+      result = func(result, tmp);
+    }
+
+    if constexpr (all) {
+      CMS_UNROLL_LOOP
+      for (int i = 0; i < N; i++) {
+        result[i] = alpaka::warp::shfl(acc, result[i], 0, w_extent);
+      }
+    }
+
     return result;
-
-  using warp_mask_t = decltype(alpaka::warp::activemask(acc));
-
-  warp_mask_t work_mask = alpaka::warp::activemask(acc);
-
-  CMS_UNROLL_LOOP
-  for (unsigned int offset = w_extent / 2; offset > 0; offset /= 2) {
-    cms::alpakatools::VecArray<ReduceT, N> tmp{};
-    CMS_UNROLL_LOOP
-    for (int i = 0; i < N; i++) {
-      tmp[i] = cms::alpakatools::blas::warp::shfl_down_mask(acc, work_mask, result[i], offset, w_extent);
-    }
-
-    work_mask = work_mask >> offset;
-    if (isWorkLane<TAcc>(work_mask, lane_idx) == false)
-      break;
-
-    result = func(result, tmp);
   }
 
-  if constexpr (all) {
-    CMS_UNROLL_LOOP
-    for (int i = 0; i < N; i++) {
-      result[i] = alpaka::warp::shfl(acc, result[i], 0, w_extent);
-    }
-  }
-
-  return result;
-}
-
-/**
+  /**
  * @brief Sparse warp reduction
  *
  * @tparam TAcc Alpaka accelerator type.
@@ -440,183 +441,183 @@ ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpReduce(TAcc const& acc,
  * 
  * @return return reduced value (propagated to all lanes in the mask by default)
  */
-template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
-  requires std::is_arithmetic_v<ReduceT>
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
-                                                     decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
-                                                         const mask,
-                                                     std::uint32_t const lane_idx,
-                                                     ReduceT const in,
-                                                     const ReducerT func) -> ReduceT {
-  constexpr std::uint32_t w_extent = getWarpSize<TAcc>();
+  template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
+    requires std::is_arithmetic_v<ReduceT>
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
+                                                       decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
+                                                           const mask,
+                                                       std::uint32_t const lane_idx,
+                                                       ReduceT const in,
+                                                       const ReducerT func) -> ReduceT {
+    constexpr std::uint32_t w_extent = getWarpSize<TAcc>();
 
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
-    return mask == 0 ? 0 : in;
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return mask == 0 ? 0 : in;
 
-  // Non-active lanes must skip the reduction:
-  if (isWorkLane<TAcc>(mask, lane_idx) == false) {
-    return in;
-  }
-
-  std::uint32_t nActiveLanes = alpaka::popcount(acc, mask);  // count number of active lanes
-
-  // First check if this is just a single active lane in the warp:
-  if (nActiveLanes == 1)
-    return in;
-
-  //Compute the next power of two:
-  const std::uint32_t pow2 = w_extent - cms::alpakatools::blas::clz(acc, nActiveLanes - 1);
-  const std::uint32_t pow2_boundary = 1 << pow2;
-
-  const std::uint32_t logical_lane_idx = getLogicalLaneIdx<TAcc>(acc, mask, lane_idx);
-
-  ReduceT res = in;
-
-  CMS_UNROLL_LOOP
-  for (std::uint32_t offset = pow2_boundary / 2; offset > 0; offset /= 2) {
-    const std::uint32_t logical_src_lane_idx = logical_lane_idx + offset;
-    const std::uint32_t src_lane_idx =
-        (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
-
-    const ReduceT neigh_res = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
-
-    if (logical_src_lane_idx < nActiveLanes)
-      res = func(res, neigh_res);
-  }
-
-  if constexpr (all) {
-    const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
-    res = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, low_lane_idx, w_extent);
-  }
-
-  return res;
-}
-
-template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
-  requires(extfloat::is_extended_float<std::remove_cvref_t<ReduceT>>::value)
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
-                                                     decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
-                                                         const mask,
-                                                     std::uint32_t const lane_idx,
-                                                     ReduceT const in,
-                                                     const ReducerT func) -> ReduceT {
-  using BaseFloatT = extfloat::floating_value_t<ReduceT>;
-
-  constexpr std::uint32_t w_extent = getWarpSize<TAcc>();
-
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
-    return mask == 0 ? ReduceT{0.} : in;
-
-  // Non-active lanes must skip the reduction:
-  if (isWorkLane<TAcc>(mask, lane_idx) == false) {
-    return in;
-  }
-  std::uint32_t nActiveLanes = alpaka::popcount(acc, mask);  // count number of active lanes
-
-  // First check if this is just a single active lane in the warp:
-  if (nActiveLanes == 1)
-    return in;
-  //Compute the next power of two:
-  const std::uint32_t pow2 = w_extent - cms::alpakatools::blas::clz(acc, nActiveLanes - 1);
-  const std::uint32_t pow2_boundary = 1 << pow2;
-
-  const std::uint32_t logical_lane_idx = getLogicalLaneIdx<TAcc>(acc, mask, lane_idx);
-
-  ReduceT res = in;
-
-  CMS_UNROLL_LOOP
-  for (std::uint32_t offset = pow2_boundary / 2; offset > 0; offset /= 2) {
-    const std::uint32_t logical_src_lane_idx = logical_lane_idx + offset;
-    const std::uint32_t src_lane_idx =
-        (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
-
-    BaseFloatT const neigh_res_hi =
-        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.highComponent(), src_lane_idx, w_extent);
-    BaseFloatT const neigh_res_lo =
-        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.lowComponent(), src_lane_idx, w_extent);
-
-    ReduceT neigh_res{neigh_res_hi, neigh_res_lo};
-
-    if (logical_src_lane_idx < nActiveLanes)
-      res = func(res, neigh_res);
-  }
-
-  if constexpr (all) {
-    const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
-
-    BaseFloatT const res_hi =
-        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.highComponent(), low_lane_idx, w_extent);
-    BaseFloatT const res_lo =
-        cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.lowComponent(), low_lane_idx, w_extent);
-
-    return ReduceT{res_hi, res_lo};
-  }
-
-  return res;
-}
-
-template <alpaka::concepts::Acc TAcc,
-          typename ReduceT,
-          int N,
-          typename ReducerT,
-          typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>())),
-          bool all = true>
-  requires(VecArrayReducer<ReducerT, ReduceT, N> && std::is_arithmetic_v<ReduceT>)
-ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
-                                                     decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
-                                                         const mask,
-                                                     std::uint32_t const lane_idx,
-                                                     cms::alpakatools::VecArray<ReduceT, N> const& in,
-                                                     const ReducerT f) -> cms::alpakatools::VecArray<ReduceT, N> {
-  constexpr std::uint32_t w_extent = getWarpSize<TAcc>();
-
-  if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
-    return mask == 0 ? 0 : in;
-
-  // Non-active lanes must skip the reduction:
-  if (isWorkLane<TAcc>(mask, lane_idx) == false) {
-    return in;
-  }
-
-  std::uint32_t nActiveLanes = alpaka::popcount(acc, mask);  // count number of active lanes
-
-  // First check if this is just a single active lane in the warp:
-  if (nActiveLanes == 1)
-    return in;
-
-  //Compute the next power of two:
-  const std::uint32_t pow2 = w_extent - cms::alpakatools::blas::clz(acc, nActiveLanes - 1);
-  const std::uint32_t pow2_boundary = 1 << pow2;
-
-  const std::uint32_t logical_lane_idx = getLogicalLaneIdx<TAcc>(acc, mask, lane_idx);
-
-  cms::alpakatools::VecArray<ReduceT, N> res = in;
-
-  CMS_UNROLL_LOOP
-  for (std::uint32_t offset = pow2_boundary / 2; offset > 0; offset /= 2) {
-    const std::uint32_t logical_src_lane_idx = logical_lane_idx + offset;
-    const std::uint32_t src_lane_idx =
-        (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
-
-    cms::alpakatools::VecArray<ReduceT, N> neigh_res{};
-    CMS_UNROLL_LOOP
-    for (int i = 0; i < N; i++) {
-      neigh_res[i] = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
+    // Non-active lanes must skip the reduction:
+    if (isWorkLane<TAcc>(mask, lane_idx) == false) {
+      return in;
     }
 
-    if (logical_src_lane_idx < nActiveLanes)
-      res = f(res, neigh_res);
-  }
+    std::uint32_t nActiveLanes = alpaka::popcount(acc, mask);  // count number of active lanes
 
-  if constexpr (all) {
-    const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
+    // First check if this is just a single active lane in the warp:
+    if (nActiveLanes == 1)
+      return in;
+
+    //Compute the next power of two:
+    const std::uint32_t pow2 = w_extent - cms::alpakatools::blas::clz(acc, nActiveLanes - 1);
+    const std::uint32_t pow2_boundary = 1 << pow2;
+
+    const std::uint32_t logical_lane_idx = getLogicalLaneIdx<TAcc>(acc, mask, lane_idx);
+
+    ReduceT res = in;
+
     CMS_UNROLL_LOOP
-    for (int i = 0; i < N; i++) {
-      res[i] = alpaka::warp::shfl(acc, mask, res, low_lane_idx, w_extent);
+    for (std::uint32_t offset = pow2_boundary / 2; offset > 0; offset /= 2) {
+      const std::uint32_t logical_src_lane_idx = logical_lane_idx + offset;
+      const std::uint32_t src_lane_idx =
+          (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
+
+      const ReduceT neigh_res = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
+
+      if (logical_src_lane_idx < nActiveLanes)
+        res = func(res, neigh_res);
     }
+
+    if constexpr (all) {
+      const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
+      res = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, low_lane_idx, w_extent);
+    }
+
+    return res;
   }
 
-  return res;
-}
+  template <alpaka::concepts::Acc TAcc, typename ReduceT, typename ReducerT, bool all = true>
+    requires(extfloat::is_extended_float<std::remove_cvref_t<ReduceT>>::value)
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
+                                                       decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
+                                                           const mask,
+                                                       std::uint32_t const lane_idx,
+                                                       ReduceT const in,
+                                                       const ReducerT func) -> ReduceT {
+    using BaseFloatT = extfloat::FloatingValueT<ReduceT>;
 
+    constexpr std::uint32_t w_extent = getWarpSize<TAcc>();
+
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return mask == 0 ? ReduceT{0.} : in;
+
+    // Non-active lanes must skip the reduction:
+    if (isWorkLane<TAcc>(mask, lane_idx) == false) {
+      return in;
+    }
+    std::uint32_t nActiveLanes = alpaka::popcount(acc, mask);  // count number of active lanes
+
+    // First check if this is just a single active lane in the warp:
+    if (nActiveLanes == 1)
+      return in;
+    //Compute the next power of two:
+    const std::uint32_t pow2 = w_extent - cms::alpakatools::blas::clz(acc, nActiveLanes - 1);
+    const std::uint32_t pow2_boundary = 1 << pow2;
+
+    const std::uint32_t logical_lane_idx = getLogicalLaneIdx<TAcc>(acc, mask, lane_idx);
+
+    ReduceT res = in;
+
+    CMS_UNROLL_LOOP
+    for (std::uint32_t offset = pow2_boundary / 2; offset > 0; offset /= 2) {
+      const std::uint32_t logical_src_lane_idx = logical_lane_idx + offset;
+      const std::uint32_t src_lane_idx =
+          (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
+
+      BaseFloatT const neigh_res_hi =
+          cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.highComponent(), src_lane_idx, w_extent);
+      BaseFloatT const neigh_res_lo =
+          cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.lowComponent(), src_lane_idx, w_extent);
+
+      ReduceT neigh_res{neigh_res_hi, neigh_res_lo};
+
+      if (logical_src_lane_idx < nActiveLanes)
+        res = func(res, neigh_res);
+    }
+
+    if constexpr (all) {
+      const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
+
+      BaseFloatT const res_hi =
+          cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.highComponent(), low_lane_idx, w_extent);
+      BaseFloatT const res_lo =
+          cms::alpakatools::blas::warp::shfl_mask(acc, mask, res.lowComponent(), low_lane_idx, w_extent);
+
+      return ReduceT{res_hi, res_lo};
+    }
+
+    return res;
+  }
+
+  template <alpaka::concepts::Acc TAcc,
+            typename ReduceT,
+            int N,
+            typename ReducerT,
+            typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>())),
+            bool all = true>
+    requires(VecArrayReducer<ReducerT, ReduceT, N> && std::is_arithmetic_v<ReduceT>)
+  ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
+                                                       decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
+                                                           const mask,
+                                                       std::uint32_t const lane_idx,
+                                                       cms::alpakatools::VecArray<ReduceT, N> const& in,
+                                                       const ReducerT f) -> cms::alpakatools::VecArray<ReduceT, N> {
+    constexpr std::uint32_t w_extent = getWarpSize<TAcc>();
+
+    if constexpr (std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>)
+      return mask == 0 ? 0 : in;
+
+    // Non-active lanes must skip the reduction:
+    if (isWorkLane<TAcc>(mask, lane_idx) == false) {
+      return in;
+    }
+
+    std::uint32_t nActiveLanes = alpaka::popcount(acc, mask);  // count number of active lanes
+
+    // First check if this is just a single active lane in the warp:
+    if (nActiveLanes == 1)
+      return in;
+
+    //Compute the next power of two:
+    const std::uint32_t pow2 = w_extent - cms::alpakatools::blas::clz(acc, nActiveLanes - 1);
+    const std::uint32_t pow2_boundary = 1 << pow2;
+
+    const std::uint32_t logical_lane_idx = getLogicalLaneIdx<TAcc>(acc, mask, lane_idx);
+
+    cms::alpakatools::VecArray<ReduceT, N> res = in;
+
+    CMS_UNROLL_LOOP
+    for (std::uint32_t offset = pow2_boundary / 2; offset > 0; offset /= 2) {
+      const std::uint32_t logical_src_lane_idx = logical_lane_idx + offset;
+      const std::uint32_t src_lane_idx =
+          (logical_src_lane_idx < nActiveLanes) ? getPhysicalLaneIdx<TAcc>(acc, mask, logical_src_lane_idx) : lane_idx;
+
+      cms::alpakatools::VecArray<ReduceT, N> neigh_res{};
+      CMS_UNROLL_LOOP
+      for (int i = 0; i < N; i++) {
+        neigh_res[i] = cms::alpakatools::blas::warp::shfl_mask(acc, mask, res, src_lane_idx, w_extent);
+      }
+
+      if (logical_src_lane_idx < nActiveLanes)
+        res = f(res, neigh_res);
+    }
+
+    if constexpr (all) {
+      const auto low_lane_idx = getPhysicalLaneIdx(acc, mask, 0);
+      CMS_UNROLL_LOOP
+      for (int i = 0; i < N; i++) {
+        res[i] = alpaka::warp::shfl(acc, mask, res, low_lane_idx, w_extent);
+      }
+    }
+
+    return res;
+  }
+}  // namespace multireduce
 #endif

@@ -121,7 +121,7 @@ namespace cms::alpakatools::multiblas {
 
     template <extfloat::ExtendedFloatType T>
     ALPAKA_FN_ACC void storePartial(T const val, const std::uint32_t idx) const {
-      static_assert(std::is_convertible_v<extfloat::floating_value_t<T>, DeviceAtomicT>);
+      static_assert(std::is_convertible_v<extfloat::FloatingValueT<T>, DeviceAtomicT>);
 
       partial[idx] = static_cast<DeviceAtomicT>(reduce::highComponent(val));
       partial[idx + partial_stride] = static_cast<DeviceAtomicT>(reduce::lowComponent(val));
@@ -135,7 +135,7 @@ namespace cms::alpakatools::multiblas {
 
     template <extfloat::ExtendedFloatType T>
     ALPAKA_FN_ACC T loadPartial(const std::uint32_t idx) const {
-      using BaseFloat = typename extfloat::floating_value_t<T>;
+      using BaseFloat = typename extfloat::FloatingValueT<T>;
 
       BaseFloat const val_hi = static_cast<DeviceAtomicT>(partial[idx]);
       BaseFloat const val_lo = static_cast<DeviceAtomicT>(partial[idx + partial_stride]);
@@ -193,7 +193,7 @@ namespace cms::alpakatools::multiblas {
     auto deviceReducedValues(TQueue const &queue) const {
       using ReduceT = typename TransformReducerT::ReduceT;
 
-      auto values = alpaka::allocBuf<ReduceT, Idx>(alpaka::getDev(queue), Args::nSrc);
+      auto values = cms::alpakatools::make_device_buffer<ReduceT>(queue, Args::nSrc);
 
       alpaka::memcpy(queue, values, args.result_d);
 

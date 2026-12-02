@@ -17,8 +17,6 @@
 
 namespace cms::alpakatools::multiblas {
 
-  using namespace ALPAKA_ACCELERATOR_NAMESPACE;
-
   template <alpaka::concepts::Acc TAcc,
             typename Queue,
             std::size_t NSrc,
@@ -28,8 +26,7 @@ namespace cms::alpakatools::multiblas {
   struct TransformReducePolicy {
     static_assert(NSrc > 0, "Number of src must be positive");
     static_assert(NSrc <= 16, "Number of src exceeds the maximum allowed value 16");
-    static_assert(NSrc == 1 || (NSrc > 1 && std::same_as<std::remove_cvref_t<TAcc>, Acc3D>),
-                  "TAcc must be 3-dimensional for NSrc > 1");
+    static_assert(NSrc == 1 || (NSrc > 1 && alpaka::Dim<TAcc>::value == 3), "TAcc must be 3-dimensional for NSrc > 1");
 
     using AccT = TAcc;
     using QueueT = Queue;
@@ -69,7 +66,7 @@ namespace cms::alpakatools::multiblas {
 
     using ReduceBaseT = typename decltype([] {
       if constexpr (extfloat::is_extended_float<ReduceT>::value) {
-        return std::type_identity<extfloat::floating_value_t<ReduceT>>{};
+        return std::type_identity<extfloat::FloatingValueT<ReduceT>>{};
       } else {
         return std::type_identity<atomic_type_t<ReduceT>>{};
       }

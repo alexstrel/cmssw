@@ -179,7 +179,7 @@ namespace cms::alpakatools {
         y[k][i] = static_cast<y_t>(res);
 
         if constexpr (extfloat::is_extended_float<ReduceT>::value) {
-          using ReduceFloatT = extfloat::floating_value_t<ReduceT>;
+          using ReduceFloatT = extfloat::FloatingValueT<ReduceT>;
           return extfloat::twoProd<ReduceFloatT>(res, res);
         } else {
           return static_cast<ReduceT>(res * res);
@@ -215,7 +215,7 @@ namespace cms::alpakatools {
         y[k][i] = static_cast<y_t>(res);
 
         if constexpr (extfloat::is_extended_float<ReduceT>::value) {
-          using ReduceFloatT = extfloat::floating_value_t<ReduceT>;
+          using ReduceFloatT = extfloat::FloatingValueT<ReduceT>;
           return ReduceT(res, static_cast<ReduceFloatT>(0));
         } else {
           return static_cast<ReduceT>(res);
