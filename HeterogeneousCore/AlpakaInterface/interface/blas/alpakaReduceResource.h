@@ -26,7 +26,7 @@ namespace cms::alpakatools {
       using DeviceT = decltype(alpaka::getDev(std::declval<TQueue const&>()));
 
       using DataT = std::remove_cvref_t<T>;
-      using AtomicT = cms::alpakatools::atomic_type_t<DataT>;
+      using AtomicT = cms::alpakatools::AtomicTypeT<DataT>;
 #ifdef ALPAKA_ACC_GPU_CUDA_ENABLED_DUMMY
       using DeviceAtomicT = cuda::atomic<AtomicT, cuda::thread_scope_device>;
       using SystemAtomicT = cuda::atomic<AtomicT, cuda::thread_scope_system>;

@@ -41,28 +41,28 @@ namespace cms::alpakatools::multiblas {
     TransformerT transformer_;
   };
 
-  template <typename XBufT, typename YBufT, typename reducer_params_t, std::uint32_t nSrc_ = 1, bool host_reduction = true>
+  template <typename XBufT, typename YBufT, typename ReducerParamsT, std::uint32_t nSrc_ = 1, bool host_reduction = true>
   class TransformReduceArgs {
   public:
     static constexpr std::uint32_t nSrc = nSrc_;
 
-    using DataT = std::remove_cvref_t<reducer_params_t>::DataT;
-    using CountT = std::remove_cvref_t<reducer_params_t>::CountT;
+    using DataT = std::remove_cvref_t<ReducerParamsT>::DataT;
+    using CountT = std::remove_cvref_t<ReducerParamsT>::CountT;
 
-    using SystemAtomicT = std::remove_cvref_t<reducer_params_t>::SystemAtomicT;
-    using DeviceAtomicT = std::remove_cvref_t<reducer_params_t>::DeviceAtomicT;
+    using SystemAtomicT = std::remove_cvref_t<ReducerParamsT>::SystemAtomicT;
+    using DeviceAtomicT = std::remove_cvref_t<ReducerParamsT>::DeviceAtomicT;
 
     using Tx = typename alpaka::trait::ElemType<XBufT>::type;
     using Ty = typename alpaka::trait::ElemType<YBufT>::type;
 
     // Helper function to initialize the arrays
-    template <typename buf_t, typename VecType>
+    template <typename VecType>
     static auto init_vec_array(VecType &vec) {
-      using T = typename alpaka::trait::ElemType<buf_t>::type;
-      cms::alpakatools::VecArray<T *, nSrc> result;
+      using Pointer = decltype(vec[0].data());
+      cms::alpakatools::VecArray<Pointer, nSrc> result;
 
       for (Idx i = 0; i < nSrc; ++i) {
-        result[i] = const_cast<T *>(vec[i].data());
+        result[i] = vec[i].data();
       }
       return result;
     }
@@ -81,26 +81,26 @@ namespace cms::alpakatools::multiblas {
     SystemAtomicT *result_d;
     DeviceAtomicT *partial;
 
-    const cms::alpakatools::VecArray<Tx *, nSrc> x;
+    const cms::alpakatools::VecArray<Tx const *, nSrc> x;
     cms::alpakatools::VecArray<Ty *, nSrc> y;
 
     CountT *count;
 
-    reducer_params_t &reducer_params;
+    ReducerParamsT &reducer_params;
 
     const Idx max_range;
 
-    TransformReduceArgs(reducer_params_t &params, const std::vector<XBufT> &x_, std::vector<YBufT> &y_)
+    TransformReduceArgs(ReducerParamsT &params, const std::vector<XBufT> &x_, std::vector<YBufT> &y_)
         : partial_stride(params.getPartialStride()),
           result_d(params.getDeviceReducePtr()),
           partial(params.getPartialPtr()),
-          x(init_vec_array<XBufT>(x_)),
-          y(init_vec_array<YBufT>(y_)),
+          x(init_vec_array(x_)),
+          y(init_vec_array(y_)),
           count(params.getCountPtr()),
           reducer_params(params),
           max_range(getMaxRange(y_)) {}
 
-    TransformReduceArgs(reducer_params_t &params, Idx const compute_range)
+    TransformReduceArgs(ReducerParamsT &params, Idx const compute_range)
         : result_d(params.getDeviceReducePtr()),
           partial(params.getPartialPtr()),
           count(params.getCountPtr()),
@@ -180,7 +180,7 @@ namespace cms::alpakatools::multiblas {
 
       std::vector<DataT> values(Args::nSrc);
 
-      alpaka::wait(queue);
+      //alpaka::wait(queue);
 
       for (Idx i = 0; i < Args::nSrc; i++) {
         values[i] = result_h[i];
@@ -202,7 +202,7 @@ namespace cms::alpakatools::multiblas {
 
     //these are helper methods to return correct thread/block indices and dimensions:
     template <alpaka::concepts::Acc TAcc>
-    ALPAKA_FN_ACC inline Vec2D threads_2d(TAcc const &acc) const {
+    ALPAKA_FN_ACC inline Vec2D threads2d(TAcc const &acc) const {
       constexpr std::size_t nDim = alpaka::Dim<TAcc>::value;
       static_assert(alpaka::Dim<TAcc>::value <= 3u,
                     "The accelerator used for the Alpaka Kernel has to be at most 3 dimensional!");
@@ -212,7 +212,7 @@ namespace cms::alpakatools::multiblas {
     }
 
     template <alpaka::concepts::Acc TAcc>
-    ALPAKA_FN_ACC inline Vec2D block_2d(TAcc const &acc) const {
+    ALPAKA_FN_ACC inline Vec2D block2d(TAcc const &acc) const {
       constexpr std::size_t nDim = alpaka::Dim<TAcc>::value;
       static_assert(alpaka::Dim<TAcc>::value <= 3u,
                     "The accelerator used for the Alpaka Kernel has to be at most 3 dimensional!");
@@ -234,12 +234,12 @@ namespace cms::alpakatools::multiblas {
       constexpr std::size_t lDim = alpaka::Dim<TAcc>::value - 1;  // leading dimension
 
       auto const blockIdx_x = alpaka::getIdx<alpaka::Grid, alpaka::Blocks>(acc)[lDim];
-      auto const [threadIdx_y, threadIdx_x] = threads_2d(acc);
+      auto const [threadIdx_y, threadIdx_x] = threads2d(acc);
 
       bool const is_master_thread = (threadIdx_x == 0 && threadIdx_y == 0);
 
       auto const gridDim_x = alpaka::getWorkDiv<alpaka::Grid, alpaka::Blocks>(acc)[lDim];
-      auto const [blockDim_y, blockDim_x] = block_2d(acc);
+      auto const [blockDim_y, blockDim_x] = block2d(acc);
 
       TransformerT transformer = f.transformer();
 

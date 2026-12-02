@@ -37,7 +37,7 @@ namespace cms::alpakatools {
   };
 
   template <typename T>
-  using atomic_type_t = typename AtomicTrait<std::remove_cvref_t<T>>::type;
+  using AtomicTypeT = typename AtomicTrait<std::remove_cvref_t<T>>::type;
 
   template <typename T>
   concept AtomicType = requires { typename AtomicTrait<std::remove_cvref_t<T>>::type; };
