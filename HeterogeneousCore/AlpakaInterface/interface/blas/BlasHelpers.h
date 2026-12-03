@@ -564,8 +564,7 @@ namespace multireduce {
             bool all = true>
     requires(VecArrayReducer<ReducerT, ReduceT, N> && std::is_arithmetic_v<ReduceT>)
   ALPAKA_FN_ACC ALPAKA_FN_INLINE auto warpSparseReduce(TAcc const& acc,
-                                                       decltype(alpaka::warp::activemask(std::declval<TAcc&>()))
-                                                           const mask,
+                                                       TMask const mask,
                                                        std::uint32_t const lane_idx,
                                                        cms::alpakatools::VecArray<ReduceT, N> const& in,
                                                        const ReducerT f) -> cms::alpakatools::VecArray<ReduceT, N> {
