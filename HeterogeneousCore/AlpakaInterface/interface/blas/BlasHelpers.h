@@ -220,13 +220,13 @@ namespace multireduce {
   template <alpaka::concepts::Acc TAcc>
     requires(std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuCudaRt> ||
              std::is_same_v<alpaka::AccToTag<TAcc>, alpaka::TagGpuHipRt>)
-  ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
+  constexpr std::int32_t getWarpSize() {
     return alpaka::warp::getSizeCompileTime<TAcc>();
   }
 
   template <alpaka::concepts::Acc TAcc>
     requires std::is_same_v<alpaka::Dev<TAcc>, alpaka::DevCpu>
-  ALPAKA_FN_ACC ALPAKA_FN_INLINE constexpr std::int32_t getWarpSize() {
+  constexpr std::int32_t getWarpSize() {
     return 1;
   }
 
