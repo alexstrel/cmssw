@@ -246,7 +246,7 @@ namespace multireduce {
 
   /**
  * @brief Returns logical index for a given physical lane index based on custom lane mask.
- *
+ * logical lane idx corresponds to lane id within a virtual subgroup of the threads in a warp
  * @tparam TAcc Alpaka accelerator type.
  * 
  * @param acc Alpaka accelerator instance.
@@ -270,7 +270,7 @@ namespace multireduce {
 
   /**
  * @brief Returns physical lane index for a given logical lane index based on custom lane mask.
- *
+ * physics lane idx corresponds to the lane id within a warp
  * @tparam TAcc Alpaka accelerator type.
  * 
  * @param acc Alpaka accelerator instance.

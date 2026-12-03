@@ -157,9 +157,19 @@ int main() {
 
     using reducer_t = cms::alpakatools::reduce::plus<Reduce_t>;
 #ifndef CHECK_ROUNDING_ERRORS
-    using transformer_t = cms::alpakatools::transform::axpynorm2_batched<Reduce_t, DataType, nSrc>;
+    using transformer_t =
+        cms::alpakatools::transform::scaledAddReduceBatched<Reduce_t,
+                                                            DataType,
+                                                            nSrc,
+                                                            cms::alpakatools::transform::ScaledArg::First,
+                                                            cms::alpakatools::transform::ReduceKind::Norm2>;
 #else
-    using transformer_t = cms::alpakatools::transform::axpysum_batched<Reduce_t, DataType, nSrc>;
+    using transformer_t =
+        cms::alpakatools::transform::scaledAddReduceBatched<Reduce_t,
+                                                            DataType,
+                                                            nSrc,
+                                                            cms::alpakatools::transform::ScaledArg::First,
+                                                            cms::alpakatools::transform::ReduceKind::Default>;
 #endif
     using init_t = cms::alpakatools::reduce::Set<Reduce_t>;
 
