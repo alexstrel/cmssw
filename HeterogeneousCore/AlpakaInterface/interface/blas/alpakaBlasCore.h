@@ -1,0 +1,340 @@
+#ifndef HeterogeneousCore_AlpakaInterface_interface_blas_alpakaBlasCore_h
+#define HeterogeneousCore_AlpakaInterface_interface_blas_alpakaBlasCore_h
+
+#include "HeterogeneousCore/AlpakaInterface/interface/config.h"
+#include "HeterogeneousCore/AlpakaInterface/interface/VecArray.h"
+#include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaReducer.h"
+#include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaBlockReduction.h"
+#include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaReduceResource.h"
+
+namespace cms::alpakatools::multiblas {
+
+  enum class CopyKind { CopyToHost = 1, InvalidCopy = 0 };
+  enum class CreateResources { Yes = 1, No = 0 };
+
+  template <typename ReduceT_, typename Init_, typename Reducer_, typename Transformer_, bool site_unroll_ = false>
+  class TransformReduceFunctor {
+  public:
+    using ReduceT = ReduceT_;
+    using InitT = Init_;
+    using ReducerT = Reducer_;
+    using TransformerT = Transformer_;
+
+    static constexpr bool site_unroll = site_unroll_;
+
+    TransformReduceFunctor(InitT in, ReducerT rd, TransformerT tr) : initializer(in), reducer_(rd), transformer_(tr) {}
+
+    static constexpr ReduceT init() { return InitT{}(0.); }
+
+    template <typename U>
+    static constexpr ReduceT init(U const &in) {
+      return InitT{}(in);
+    }
+
+    ALPAKA_FN_ACC auto transformer() const { return transformer_; }
+
+    ALPAKA_FN_ACC auto reducer() const { return reducer_; }
+
+  private:
+    InitT initializer;
+    ReducerT reducer_;
+    TransformerT transformer_;
+  };
+
+  template <typename XBufT, typename YBufT, typename ReducerParamsT, std::uint32_t nSrc_ = 1, bool host_reduction = true>
+  class TransformReduceArgs {
+  public:
+    static constexpr std::uint32_t nSrc = nSrc_;
+
+    using DataT = std::remove_cvref_t<ReducerParamsT>::DataT;
+    using CountT = std::remove_cvref_t<ReducerParamsT>::CountT;
+
+    using SystemAtomicT = std::remove_cvref_t<ReducerParamsT>::SystemAtomicT;
+    using DeviceAtomicT = std::remove_cvref_t<ReducerParamsT>::DeviceAtomicT;
+
+    using Tx = typename alpaka::trait::ElemType<XBufT>::type;
+    using Ty = typename alpaka::trait::ElemType<YBufT>::type;
+
+    // Helper function to initialize the arrays
+    template <typename VecType>
+    static auto initVecArray(VecType &vec) {
+      using Pointer = decltype(vec[0].data());
+      cms::alpakatools::VecArray<Pointer, nSrc> result;
+
+      for (Idx i = 0; i < nSrc; ++i) {
+        result[i] = vec[i].data();
+      }
+      return result;
+    }
+
+    // Helper function to get compute range
+    template <typename VecType>
+    static auto getMaxRange(VecType &vec) {
+      auto const max_it =
+          std::ranges::max_element(vec, {}, [](auto const &buffer) { return alpaka::getExtents(buffer).prod(); });
+
+      return alpaka::getExtents(*max_it).prod();
+    }
+
+    const Idx partial_stride;
+
+    SystemAtomicT *result_d;
+    DeviceAtomicT *partial;
+
+    const cms::alpakatools::VecArray<Tx const *, nSrc> x;
+    cms::alpakatools::VecArray<Ty *, nSrc> y;
+
+    CountT *count;
+
+    ReducerParamsT &reducer_params;
+
+    const Idx max_range;
+
+    TransformReduceArgs(ReducerParamsT &params, const std::vector<XBufT> &x_, std::vector<YBufT> &y_)
+        : partial_stride(params.getPartialStride()),
+          result_d(params.getDeviceReducePtr()),
+          partial(params.getPartialPtr()),
+          x(initVecArray(x_)),
+          y(initVecArray(y_)),
+          count(params.getCountPtr()),
+          reducer_params(params),
+          max_range(getMaxRange(y_)) {}
+
+    TransformReduceArgs(ReducerParamsT &params, Idx const compute_range)
+        : result_d(params.getDeviceReducePtr()),
+          partial(params.getPartialPtr()),
+          count(params.getCountPtr()),
+          reducer_params(params),
+          max_range(compute_range) {}
+
+    template <typename TQueue>
+    auto fetchData(TQueue queue, cms::alpakatools::host_buffer<SystemAtomicT[]> &host_results) const {
+      static_assert(host_reduction);
+      reducer_params.fetchReduceData(queue, host_results);
+    }
+
+    auto getPartialStride() const { return reducer_params.getPartialStride(); }
+
+    auto getReducerLimit() const { return reducer_params.getPartialUpperLimit(); }
+
+    auto getMaxRange() const { return max_range; }
+
+    template <extfloat::ExtendedFloatType T>
+    ALPAKA_FN_ACC void storePartial(T const val, const std::uint32_t idx) const {
+      static_assert(std::is_convertible_v<extfloat::FloatingValueT<T>, DeviceAtomicT>);
+
+      partial[idx] = static_cast<DeviceAtomicT>(reduce::highComponent(val));
+      partial[idx + partial_stride] = static_cast<DeviceAtomicT>(reduce::lowComponent(val));
+    }
+
+    template <typename T>
+      requires std::is_convertible_v<T, DeviceAtomicT>
+    ALPAKA_FN_ACC void storePartial(T const val, const std::uint32_t idx) const {
+      partial[idx] = static_cast<DeviceAtomicT>(val);
+    }
+
+    template <extfloat::ExtendedFloatType T>
+    ALPAKA_FN_ACC T loadPartial(const std::uint32_t idx) const {
+      using BaseFloat = typename extfloat::FloatingValueT<T>;
+
+      BaseFloat const val_hi = static_cast<DeviceAtomicT>(partial[idx]);
+      BaseFloat const val_lo = static_cast<DeviceAtomicT>(partial[idx + partial_stride]);
+
+      return T(val_hi, val_lo);
+    }
+
+    template <typename T>
+      requires std::is_convertible_v<T, DeviceAtomicT>
+    ALPAKA_FN_ACC T loadPartial(const std::uint32_t idx) const {
+      T const val = static_cast<T>(partial[idx]);
+      return val;
+    }
+  };
+
+  template <typename TransformReducerT, typename Args>
+  class MultiSrcTransformReducer {
+  public:
+    const Args args;
+
+    TransformReducerT f;
+
+    multireduce::BlockReducer<Args::nSrc> block_reducer;
+
+    MultiSrcTransformReducer(TransformReducerT f, const Args &args) : args(args), f(f) {}
+
+    auto getReducerLimit() const { return args.getReducerLimit(); }
+
+    auto getMaxRange() const { return args.getMaxRange(); }
+
+    template <typename TQueue>
+    auto hostReducedValues(TQueue const &queue) const {
+      using DataT = typename Args::DataT;
+      using SystemAtomicT = typename Args::SystemAtomicT;
+
+      const auto partial_stride = args.getPartialStride();
+      auto result_h = cms::alpakatools::make_host_buffer<SystemAtomicT[]>(queue, partial_stride);
+
+      //alpaka::memset(queue, result_h, 0);
+
+      args.template fetchData<TQueue>(queue, result_h);
+
+      std::vector<DataT> values(Args::nSrc);
+
+      //alpaka::wait(queue);
+
+      for (Idx i = 0; i < Args::nSrc; i++) {
+        values[i] = result_h[i];
+      }
+
+      return values;
+    }
+
+    template <typename TQueue>
+    auto deviceReducedValues(TQueue const &queue) const {
+      using ReduceT = typename TransformReducerT::ReduceT;
+
+      auto values = cms::alpakatools::make_device_buffer<ReduceT>(queue, Args::nSrc);
+
+      alpaka::memcpy(queue, values, args.result_d);
+
+      return values;
+    }
+
+    //these are helper methods to return correct thread/block indices and dimensions:
+    template <alpaka::concepts::Acc TAcc>
+    ALPAKA_FN_ACC inline Vec2D threads2d(TAcc const &acc) const {
+      constexpr std::size_t nDim = alpaka::Dim<TAcc>::value;
+      static_assert(alpaka::Dim<TAcc>::value <= 3u,
+                    "The accelerator used for the Alpaka Kernel has to be at most 3 dimensional!");
+
+      auto const exe_threads = alpaka::getIdx<alpaka::Block, alpaka::Threads>(acc);
+      return Vec2D((nDim > 1 ? exe_threads[1] : 0), exe_threads[nDim - 1]);
+    }
+
+    template <alpaka::concepts::Acc TAcc>
+    ALPAKA_FN_ACC inline Vec2D block2d(TAcc const &acc) const {
+      constexpr std::size_t nDim = alpaka::Dim<TAcc>::value;
+      static_assert(alpaka::Dim<TAcc>::value <= 3u,
+                    "The accelerator used for the Alpaka Kernel has to be at most 3 dimensional!");
+
+      auto const exe_block_div = alpaka::getWorkDiv<alpaka::Block, alpaka::Threads>(acc);
+      return Vec2D((nDim > 1 ? exe_block_div[1] : 1), exe_block_div[nDim - 1]);
+    }
+
+    template <alpaka::concepts::Acc TAcc>
+    ALPAKA_FN_ACC void operator()(TAcc const &acc, std::uint32_t const begin, std::uint32_t const end) const {
+      using ReducerT = typename TransformReducerT::ReducerT;
+      using ReduceT = typename TransformReducerT::ReduceT;
+      using TransformerT = typename TransformReducerT::TransformerT;
+
+      // batch idx is always the slowest index:
+      std::uint32_t const batch_idx = static_cast<Idx>(alpaka::getIdx<alpaka::Block, alpaka::Threads>(acc)[0]);
+
+      // Set leading dim:
+      constexpr std::size_t lDim = alpaka::Dim<TAcc>::value - 1;  // leading dimension
+
+      auto const blockIdx_x = alpaka::getIdx<alpaka::Grid, alpaka::Blocks>(acc)[lDim];
+      auto const [threadIdx_y, threadIdx_x] = threads2d(acc);
+
+      bool const is_master_thread = (threadIdx_x == 0 && threadIdx_y == 0);
+
+      auto const gridDim_x = alpaka::getWorkDiv<alpaka::Grid, alpaka::Blocks>(acc)[lDim];
+      auto const [blockDim_y, blockDim_x] = block2d(acc);
+
+      TransformerT transformer = f.transformer();
+
+      auto i(static_cast<std::uint32_t>(threadIdx_x + blockIdx_x * blockDim_x) + begin);
+
+      using Xtype = std::remove_cvref_t<decltype(args.x)>;
+      using Ytype = std::remove_cvref_t<decltype(args.y)>;
+
+      static_assert((cms::alpakatools::is_VecArray_v<Xtype> and cms::alpakatools::is_VecArray_v<Ytype>),
+                    "All arguments must be of type cms::alpakatools::VecArray<T, N>.");
+
+      ReducerT reducer = f.reducer();
+
+      auto out = TransformReducerT::init();
+
+      while (i < end) {
+        auto reduce_val = transformer(acc, args.x, args.y, i, 0, batch_idx);
+
+        out = reducer(out, block_reducer.template apply<TAcc, TransformReducerT>(acc, batch_idx, reduce_val, f, true));
+
+        i += gridDim_x * blockDim_x;
+      }
+
+      if (gridDim_x == 1) {
+        if (is_master_thread) {
+          auto d_result = args.result_d;
+          d_result[batch_idx] = reduce::reducerResult(out);
+        }
+        return;
+      }
+
+      auto &isLastBlockDone = alpaka::declareSharedVar<bool[Args::nSrc], __COUNTER__>(acc);
+
+      using CountT = typename Args::CountT;
+
+      CountT *count = static_cast<CountT *>(args.count);
+
+      if (is_master_thread) {
+        args.storePartial(out, blockIdx_x + gridDim_x * batch_idx);
+
+        alpaka::mem_fence(acc, alpaka::memory_scope::Device{});
+        unsigned int value =
+            alpaka::atomicAdd(acc, static_cast<CountT *>(&count[batch_idx]), 1, alpaka::hierarchy::Blocks{});
+
+        isLastBlockDone[batch_idx] = (value == (gridDim_x - 1));
+      }
+
+      alpaka::syncBlockThreads(acc);
+
+      if (isLastBlockDone[batch_idx]) {
+        auto s = threadIdx_y * blockDim_x + threadIdx_x;
+
+        auto accum = TransformReducerT::init();
+
+        while (s < gridDim_x) {
+          auto const val = args.template loadPartial<decltype(accum)>(batch_idx * gridDim_x + s);
+
+          accum = reducer(accum, val);
+
+          s += blockDim_x * blockDim_y;
+        }
+
+        out = block_reducer.template apply<TAcc, TransformReducerT>(acc, batch_idx, accum, f, true);
+
+        if (is_master_thread) {
+          auto d_result = args.result_d;
+          d_result[batch_idx] = reduce::reducerResult(out);
+        }
+      }
+    }
+  };
+
+  template <std::size_t nSrc,
+            typename TXBufAcc,
+            typename TYBufAcc,
+            typename ReduceT,
+            typename Init,
+            typename Reducer,
+            typename Transformer>
+  auto instantiateTransformReducer(auto &reduce_bufs,
+                                   std::vector<TXBufAcc> const &x,
+                                   std::vector<TYBufAcc> &y,
+                                   Init init,
+                                   Reducer reducer,
+                                   Transformer transformer) {
+    using TransformReduceT = TransformReduceFunctor<ReduceT, Init, Reducer, Transformer, false>;
+
+    using ArgsT = TransformReduceArgs<TXBufAcc, TYBufAcc, decltype(reduce_bufs), nSrc>;
+
+    TransformReduceT transform_reduce_func{init, reducer, transformer};
+
+    ArgsT args{reduce_bufs, x, y};
+
+    return MultiSrcTransformReducer<TransformReduceT, ArgsT>{transform_reduce_func, args};
+  }
+}  // namespace cms::alpakatools::multiblas
+
+#endif
