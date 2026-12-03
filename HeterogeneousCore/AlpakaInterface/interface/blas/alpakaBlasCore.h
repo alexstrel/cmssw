@@ -57,7 +57,7 @@ namespace cms::alpakatools::multiblas {
 
     // Helper function to initialize the arrays
     template <typename VecType>
-    static auto init_vec_array(VecType &vec) {
+    static auto initVecArray(VecType &vec) {
       using Pointer = decltype(vec[0].data());
       cms::alpakatools::VecArray<Pointer, nSrc> result;
 
@@ -94,8 +94,8 @@ namespace cms::alpakatools::multiblas {
         : partial_stride(params.getPartialStride()),
           result_d(params.getDeviceReducePtr()),
           partial(params.getPartialPtr()),
-          x(init_vec_array(x_)),
-          y(init_vec_array(y_)),
+          x(initVecArray(x_)),
+          y(initVecArray(y_)),
           count(params.getCountPtr()),
           reducer_params(params),
           max_range(getMaxRange(y_)) {}

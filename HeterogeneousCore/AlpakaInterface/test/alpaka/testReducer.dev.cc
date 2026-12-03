@@ -46,8 +46,8 @@ int main() {
     // Select specific devices
     auto const devHost = alpaka::getDevByIdx(alpaka::PlatformCpu{}, 0);
 
-    auto computeQueue = Queue(
-        device);  // TODO: cannot be const due to unsupported combination for memcpy (specialization does not exist in Alpaka?)
+    // TODO: cannot be const due to unsupported combination for memcpy (specialization does not exist in Alpaka?)
+    auto computeQueue = Queue(device);
 
     if constexpr (std::is_same_v<decltype(device), alpaka::DevCpu>) {
       std::cout << "... skipped" << std::endl;

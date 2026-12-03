@@ -212,22 +212,6 @@ namespace cms::alpakatools::blas {
  * @return The value of 'var' from the source lane, or an unspecified value if
  *         the source lane is inactive or out of range.
  */
-#if 0
-    template <alpaka::concepts::Acc TAcc,
-              typename T,
-              typename TMask = decltype(alpaka::warp::activemask(std::declval<TAcc&>()))>
-      requires std::is_arithmetic_v<T>
-    ALPAKA_FN_ACC ALPAKA_FN_INLINE auto shfl_down_mask(TAcc const& acc, TMask const mask, T var, int srcLane, int width)
-        -> T {
-      T res{};
-#if defined(__CUDA_ARCH__) || defined(__HIP_DEVICE_COMPILE__)
-      res = __shfl_down_sync(mask, var, srcLane, width);
-#else
-      res = var;
-#endif
-      return res;
-    }
-#endif
 
     template <alpaka::concepts::Acc TAcc,
               typename T,
