@@ -130,6 +130,9 @@ namespace multireduce {
         return res;
       }
 
+      // Note that extfloat::FloatingValueT<ReduceT> can be ill-formed for a user-defined ReduceT
+      // in that case the concept will evaluate false and the reducer will not employ extended precision
+      // operations
       using AccumT = typename decltype([] {
         if constexpr (extfloat::ExtendedFloatType<ReduceT>) {
           return std::type_identity<extfloat::FloatingValueT<ReduceT>>{};

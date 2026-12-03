@@ -17,6 +17,8 @@
 
 namespace cms::alpakatools::multiblas {
 
+  constexpr std::size_t maxNSrc = 16;
+
   template <alpaka::concepts::Acc TAcc,
             typename Queue,
             std::size_t NSrc,
@@ -25,7 +27,7 @@ namespace cms::alpakatools::multiblas {
             bool DoSiteUnroll>
   struct TransformReducePolicy {
     static_assert(NSrc > 0, "Number of src must be positive");
-    static_assert(NSrc <= 16, "Number of src exceeds the maximum allowed value 16");
+    static_assert(NSrc <= maxNSrc, "Number of src exceeds the maximum allowed value 16");
     static_assert(NSrc == 1 || (NSrc > 1 && alpaka::Dim<TAcc>::value == 3), "TAcc must be 3-dimensional for NSrc > 1");
 
     using AccT = TAcc;
