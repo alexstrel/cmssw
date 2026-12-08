@@ -22,9 +22,10 @@ namespace multireduce {
 
   template <typename T, typename TransformReducer>
   concept AtomicReduceData =
-      std::same_as<std::remove_cvref_t<T>, cms::alpakatools::AtomicTypeT<typename TransformReducer::ReduceT>> ||
-      std::same_as<std::remove_cvref_t<T>,
-                   cms::alpakatools::VecArray<cms::alpakatools::AtomicTypeT<typename TransformReducer::ReduceT>, 2>>;
+      std::same_as<std::remove_cvref_t<T>, cms::alpakatools::AtomicCompatibleTypeT<typename TransformReducer::ReduceT>> ||
+      std::same_as<
+          std::remove_cvref_t<T>,
+          cms::alpakatools::VecArray<cms::alpakatools::AtomicCompatibleTypeT<typename TransformReducer::ReduceT>, 2>>;
 
   class WarpReducer {
   public:
@@ -63,7 +64,7 @@ namespace multireduce {
         TAcc const& acc, DataT const& in, const TransformReducerT f, unsigned int const laneIdx, bool all = false) const
       requires VecArrayType<DataT> && (std::remove_cvref_t<DataT>::N <= 16)
     {
-      using AccumT = cms::alpakatools::AtomicTypeT<DataT>;
+      using AccumT = cms::alpakatools::AtomicCompatibleTypeT<DataT>;
 
       constexpr std::size_t n_elems = DataT::N;
 
@@ -137,7 +138,7 @@ namespace multireduce {
         if constexpr (extfloat::ExtendedFloatType<ReduceT>) {
           return std::type_identity<extfloat::FloatingValueT<ReduceT>>{};
         } else {
-          return std::type_identity<AtomicTypeT<ReduceT>>{};
+          return std::type_identity<AtomicCompatibleTypeT<ReduceT>>{};
         }
       }())::type;
 

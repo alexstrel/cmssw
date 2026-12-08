@@ -37,10 +37,10 @@ namespace cms::alpakatools {
   };
 
   template <typename T>
-  using AtomicTypeT = typename AtomicTrait<std::remove_cvref_t<T>>::type;
+  using AtomicCompatibleTypeT = typename AtomicTrait<std::remove_cvref_t<T>>::type;
 
   template <typename T>
-  concept AtomicType = requires { typename AtomicTrait<std::remove_cvref_t<T>>::type; };
+  concept AtomicCompatibleType = requires { typename AtomicTrait<std::remove_cvref_t<T>>::type; };
 
   template <AtomicCompatibleScalar T>
   constexpr inline std::size_t n_atomic_elements() {

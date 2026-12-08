@@ -70,7 +70,7 @@ namespace cms::alpakatools::multiblas {
       if constexpr (extfloat::is_extended_float<ReduceT>::value) {
         return std::type_identity<extfloat::FloatingValueT<ReduceT>>{};
       } else {
-        return std::type_identity<AtomicTypeT<ReduceT>>{};
+        return std::type_identity<AtomicCompatibleTypeT<ReduceT>>{};
       }
     }())::type;
 

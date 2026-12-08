@@ -108,7 +108,7 @@ namespace cms::alpakatools::multiblas {
           max_range(compute_range) {}
 
     template <typename TQueue>
-    auto fetchData(TQueue queue, cms::alpakatools::host_buffer<SystemAtomicT[]> &host_results) const {
+    auto fetchData(TQueue &queue, cms::alpakatools::host_buffer<SystemAtomicT[]> &host_results) const {
       static_assert(host_reduction);
       reducer_params.fetchReduceData(queue, host_results);
     }
@@ -167,7 +167,7 @@ namespace cms::alpakatools::multiblas {
     auto getMaxRange() const { return args.getMaxRange(); }
 
     template <typename TQueue>
-    auto hostReducedValues(TQueue const &queue) const {
+    auto hostReducedValues(TQueue &queue) const {
       using DataT = typename Args::DataT;
       using SystemAtomicT = typename Args::SystemAtomicT;
 
@@ -190,7 +190,7 @@ namespace cms::alpakatools::multiblas {
     }
 
     template <typename TQueue>
-    auto deviceReducedValues(TQueue const &queue) const {
+    auto deviceReducedValues(TQueue &queue) const {
       using ReduceT = typename TransformReducerT::ReduceT;
 
       auto values = cms::alpakatools::make_device_buffer<ReduceT>(queue, Args::nSrc);
@@ -280,7 +280,7 @@ namespace cms::alpakatools::multiblas {
       if (is_master_thread) {
         args.storePartial(out, blockIdx_x + gridDim_x * batch_idx);
 
-        alpaka::mem_fence(acc, alpaka::memory_scope::Device{});
+        alpaka::mem_fence(acc, alpaka::memory_scope::Grid{});
         unsigned int value =
             alpaka::atomicAdd(acc, static_cast<CountT *>(&count[batch_idx]), 1, alpaka::hierarchy::Blocks{});
 

@@ -26,14 +26,14 @@ namespace cms::alpakatools {
       using DeviceT = decltype(alpaka::getDev(std::declval<TQueue const&>()));
 
       using DataT = std::remove_cvref_t<T>;
-      using AtomicT = cms::alpakatools::AtomicTypeT<DataT>;
+      using AtomicCompatibleT = cms::alpakatools::AtomicCompatibleTypeT<DataT>;
 #ifdef ALPAKA_ACC_GPU_CUDA_ENABLED_DUMMY
       using DeviceAtomicT = cuda::atomic<AtomicT, cuda::thread_scope_device>;
       using SystemAtomicT = cuda::atomic<AtomicT, cuda::thread_scope_system>;
       using CountT = cuda::atomic<int, cuda::thread_scope_device>;
 #else
-      using DeviceAtomicT = AtomicT;
-      using SystemAtomicT = AtomicT;
+      using DeviceAtomicT = AtomicCompatibleT;
+      using SystemAtomicT = AtomicCompatibleT;
       using CountT = std::int32_t;
 #endif
 
