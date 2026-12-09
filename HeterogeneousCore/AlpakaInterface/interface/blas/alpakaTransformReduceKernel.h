@@ -9,6 +9,8 @@
 
 #include <alpaka/alpaka.hpp>
 
+#include "FWCore/MessageLogger/interface/MessageLogger.h"
+
 #include "HeterogeneousCore/AlpakaInterface/interface/config.h"
 #include "HeterogeneousCore/AlpakaInterface/interface/memory.h"
 #include "HeterogeneousCore/AlpakaInterface/interface/workdivision.h"
@@ -97,26 +99,27 @@ namespace cms::alpakatools::multiblas {
 
     Idx const range = end - begin;
 
-    std::cout << "Range:  " << range << " : begin " << begin << " :: end " << end << ", max range "
-              << msrc_tr.getMaxRange() << std::endl;
+    LogDebug("PFMultiDepthClusterizer") << "Range:  " << range << " : begin " << begin << " :: end " << end
+                                        << ", max range " << msrc_tr.getMaxRange() << "\n";
 
     assert(range <= msrc_tr.getMaxRange());
 
-    std::cout << "Reduction buffer limit:  " << msrc_tr.getReducerLimit() << std::endl;
+    LogDebug("PFMultiDepthClusterizer") << "Reduction buffer limit:  " << msrc_tr.getReducerLimit() << "\n";
 
     constexpr std::uint32_t N = 4;
 
     Idx const block_x_dim = range < max_block_x_dim ? (range / wExtend) * wExtend : max_block_x_dim / N;
 
-    std::cout << "Range:  " << range << " : max_block_x_dim " << max_block_x_dim << " :: block_x_dim " << block_x_dim
-              << std::endl;
+    LogDebug("PFMultiDepthClusterizer") << "Range:  " << range << " : max_block_x_dim " << max_block_x_dim
+                                        << " :: block_x_dim " << block_x_dim << "\n";
 
     Idx const max_grid_x_dim = (range + block_x_dim - 1) / block_x_dim;
 
     Idx const grid_x_dim =
         max_grid_x_dim * nSrc <= msrc_tr.getReducerLimit() ? max_grid_x_dim : msrc_tr.getReducerLimit() / nSrc;
 
-    std::cout << "Launch configuration: x dim blocks " << block_x_dim << ", x dim grid  " << grid_x_dim << std::endl;
+    LogDebug("PFMultiDepthClusterizer") << "Launch configuration: x dim blocks " << block_x_dim << ", x dim grid  "
+                                        << grid_x_dim << "\n";
 
     Vec3D const grid_size{1, 1, grid_x_dim};
     Vec3D const block_size{nSrc, 1, block_x_dim};
