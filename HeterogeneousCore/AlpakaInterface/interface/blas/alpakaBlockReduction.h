@@ -7,9 +7,7 @@
 
 #include <utility>
 
-namespace multireduce {
-
-  using namespace cms::alpakatools;
+namespace cms::alpakatools::multireduce {
 
   template <typename Reducer>
   concept AugmentedReducer = requires {
@@ -250,5 +248,5 @@ namespace multireduce {
       return res;
     }
   };
-}  // namespace multireduce
+}  // namespace cms::alpakatools::multireduce
 #endif

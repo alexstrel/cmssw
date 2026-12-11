@@ -17,25 +17,25 @@ namespace cms::alpakatools {
     concept NonBoolIntegral = std::integral<std::remove_cvref_t<T>> && !std::same_as<std::remove_cvref_t<T>, bool>;
 
     /**
-     * Concept  SameIntegralType checks that all provided types are integral (non-boolean) types.
+     * Concept  AreAllIntegralType checks that all provided types are integral (non-boolean) types.
      * */
     template <typename... T>
-    concept SameIntegralType = (NonBoolIntegral<T> && ...);
+    concept AreAllIntegralType = (NonBoolIntegral<T> && ...);
 
     /**
-     * Concept  SameFloatingPointType checks that all provided types are floating point types.
+     * Concept  AreAllFloatingPointType checks that all provided types are floating point types.
      * */
     template <typename... T>
-    concept SameFloatingPointType = (std::floating_point<std::remove_cvref_t<T>> && ...);
+    concept AreAllFloatingPointType = (std::floating_point<std::remove_cvref_t<T>> && ...);
 
     /**
-     * Concept  SameFloatingPointType checks that all provided types are arithmetic types.
+     * Concept  AreAllFloatingPointType checks that all provided types are arithmetic types.
      * */
     template <typename... T>
-    concept SameArithmeticType = sizeof...(T) > 0 && (SameIntegralType<T...> || SameFloatingPointType<T...>);
+    concept AreAllArithmeticType = sizeof...(T) > 0 && (AreAllIntegralType<T...> || AreAllFloatingPointType<T...>);
 
     template <typename... T>
-      requires SameArithmeticType<T...>
+      requires AreAllArithmeticType<T...>
     struct SloppyPrecisionSelector;
 
     /**
@@ -51,7 +51,7 @@ namespace cms::alpakatools {
     };
 
     template <typename T, typename U, typename... V>
-      requires SameArithmeticType<T, U, V...>
+      requires AreAllArithmeticType<T, U, V...>
     struct SloppyPrecisionSelector<T, U, V...> {
     private:
       using t = std::remove_cvref_t<T>;
@@ -64,7 +64,7 @@ namespace cms::alpakatools {
     };
 
     template <typename... T>
-      requires SameArithmeticType<T...>
+      requires AreAllArithmeticType<T...>
     using sloppy_precision_t = typename SloppyPrecisionSelector<T...>::type;
 
     template <int n, bool use_sloppy = false>

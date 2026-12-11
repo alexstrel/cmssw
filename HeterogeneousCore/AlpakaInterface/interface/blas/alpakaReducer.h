@@ -140,11 +140,11 @@ namespace cms::alpakatools {
       plus reducer, used for conventional sum reductions
     */
     template <typename T>
-    struct plus {
+    struct Plus {
       static constexpr bool use_augmented_reduction = extfloat::is_extended_float<std::remove_cvref_t<T>>::value;
 
       using ReduceT = T;
-      using ReducerT = plus<ReduceT>;
+      using ReducerT = Plus<ReduceT>;
 
       static constexpr ReduceT apply(ReduceT a, ReduceT b) { return a + b; }
       constexpr ReduceT operator()(ReduceT a, ReduceT b) const { return apply(a, b); }

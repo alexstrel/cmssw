@@ -12,7 +12,7 @@ namespace cms::alpakatools {
     class ReducerResource;
 
     template <alpaka::concepts::Acc TAcc, typename TQueue, typename T, bool use_augmented_reduction>
-    decltype(auto) createReductionResources(TQueue queue, Idx const nSrc) {
+    decltype(auto) createReductionResources(TQueue& queue, Idx const nSrc) {
       auto const devAcc = alpaka::getDev(queue);
 
       auto const max_reduce_blocks = 2 * alpaka::getAccDevProps<TAcc>(devAcc).m_multiProcessorCount;
@@ -38,7 +38,7 @@ namespace cms::alpakatools {
 #endif
 
       template <alpaka::concepts::Acc TAcc_, typename TQueue_, typename T_, bool use_augmented_reduction_>
-      friend decltype(auto) createReductionResources(TQueue_ queue, Idx const nSrc);
+      friend decltype(auto) createReductionResources(TQueue_& queue, Idx const nSrc);
 
       auto getDeviceReducePtr() { return result_d.data(); }
       auto getPartialPtr() { return partial.data(); }

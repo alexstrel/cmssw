@@ -14,7 +14,7 @@ concept VecArrayReducer = requires(ReducerT const& f,
   { f(x, y) } -> std::same_as<cms::alpakatools::VecArray<ReduceT, N>>;
 };
 
-namespace multireduce {
+namespace cms::alpakatools::multireduce {
   /**
  * @brief Compute warp size
  *
@@ -442,5 +442,5 @@ namespace multireduce {
 
     return res;
   }
-}  // namespace multireduce
+}  // namespace cms::alpakatools::multireduce
 #endif

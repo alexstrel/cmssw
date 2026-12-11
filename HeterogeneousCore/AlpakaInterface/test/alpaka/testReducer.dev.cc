@@ -16,8 +16,15 @@
 #include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaTransformer.h"
 #include "HeterogeneousCore/AlpakaInterface/interface/blas/alpakaTransformReduceKernel.h"
 
-//#define USE_EXT_FLOAT
+using DataType = float;
+#ifdef EXTENDED_FLOAT
+
 #define CHECK_ROUNDING_ERRORS
+using Reduce_t = extfloat::ExtendedFloat<float>;
+
+#else
+using Reduce_t = float;
+#endif
 
 using namespace cms::alpakatools;
 using namespace ALPAKA_ACCELERATOR_NAMESPACE;
@@ -37,8 +44,6 @@ int main() {
   static constexpr Idx nSrc = 2;
 
   std::cout << "N : " << N << std::endl;
-
-  using DataType = float;
 
   for (auto const &device : devices) {
     std::cout << "Test nsrc kernels on " << alpaka::getName(device) << '\n';
@@ -149,13 +154,8 @@ int main() {
       std::cout << "Result on the host :: (nSrc " << i << " ) " << std::setprecision(16) << gres << std::endl;
     }
     std::cout << "Running alpaka transform_reduce kernel..." << std::endl;
-#ifndef USE_EXT_FLOAT
-    using Reduce_t = float;
-#else
-    using Reduce_t = extfloat::ExtendedFloat<float>;
-#endif
 
-    using reducer_t = cms::alpakatools::reduce::plus<Reduce_t>;
+    using reducer_t = cms::alpakatools::reduce::Plus<Reduce_t>;
 #ifndef CHECK_ROUNDING_ERRORS
     using transformer_t =
         cms::alpakatools::transform::scaledAddReduceBatched<Reduce_t,
